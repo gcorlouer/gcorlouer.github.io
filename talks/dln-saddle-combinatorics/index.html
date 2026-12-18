@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Combinatorics of saddles in Deep Linear Networks</title>
+<meta name="description" content="Talk slides: Combinatorics of saddles in Deep Linear Networks.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Combinatorics of saddles in Deep Linear Networks">
+<meta property="og:description" content="Talk slides.">
+<meta property="og:url" content="https://gcorlouer.github.io/talks/dln-saddle-combinatorics/">
+<meta property="og:image" content="https://gcorlouer.github.io/images/talks/dln-saddle-combinatorics/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  html { background: #e6e6e9; }
+  body { margin: 0; padding: 24px 16px; }
+  main {
+    /* each slide fits the window height, up to 1280px wide */
+    max-width: min(1280px, calc((100vh - 48px) * 16 / 9));
+    margin: 0 auto;
+  }
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 0 0 24px;
+    background: #fafafa;
+    border-radius: 3px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 6px 20px rgba(0, 0, 0, 0.06);
+  }
+  @media (max-width: 600px) {
+    body { padding: 8px 0; }
+    main { max-width: none; }
+    img { margin-bottom: 8px; border-radius: 0; }
+  }
+</style>
+</head>
+<body>
+<main>
+<img id="slide-1" src="/images/talks/dln-saddle-combinatorics/slide-01.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-01.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-01@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 1: Combinatorics of saddles in Deep Linear Networks" width="1600" height="900" loading="eager">
+<img id="slide-2" src="/images/talks/dln-saddle-combinatorics/slide-02.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-02.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-02@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 2: Understanding Deep Learning" width="1600" height="900" loading="eager">
+<img id="slide-3" src="/images/talks/dln-saddle-combinatorics/slide-03.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-03.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-03@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 3: Geometry: an example with SLT" width="1600" height="900" loading="lazy">
+<img id="slide-4" src="/images/talks/dln-saddle-combinatorics/slide-04.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-04.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-04@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 4: Training dynamics: Deep Linear Networks" width="1600" height="900" loading="lazy">
+<img id="slide-5" src="/images/talks/dln-saddle-combinatorics/slide-05.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-05.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-05@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 5: Deep linear network" width="1600" height="900" loading="lazy">
+<img id="slide-6" src="/images/talks/dln-saddle-combinatorics/slide-06.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-06.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-06@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 6: Data, loss function, gradient flow" width="1600" height="900" loading="lazy">
+<img id="slide-7" src="/images/talks/dln-saddle-combinatorics/slide-07.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-07.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-07@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 7: Gradient flow in DLNs" width="1600" height="900" loading="lazy">
+<img id="slide-8" src="/images/talks/dln-saddle-combinatorics/slide-08.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-08.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-08@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 8: Singular values of the student matrix" width="1600" height="900" loading="lazy">
+<img id="slide-9" src="/images/talks/dln-saddle-combinatorics/slide-09.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-09.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-09@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 9: Geometry of DLNs" width="1600" height="900" loading="lazy">
+<img id="slide-10" src="/images/talks/dln-saddle-combinatorics/slide-10.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-10.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-10@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 10: Global minima and saddle point" width="1600" height="900" loading="lazy">
+<img id="slide-11" src="/images/talks/dln-saddle-combinatorics/slide-11.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-11.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-11@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 11: Deep learning without poor local minima" width="1600" height="900" loading="lazy">
+<img id="slide-12" src="/images/talks/dln-saddle-combinatorics/slide-12.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-12.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-12@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 12: Parametrization of critical points" width="1600" height="900" loading="lazy">
+<img id="slide-13" src="/images/talks/dln-saddle-combinatorics/slide-13.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-13.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-13@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 13: Symmetries" width="1600" height="900" loading="lazy">
+<img id="slide-14" src="/images/talks/dln-saddle-combinatorics/slide-14.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-14.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-14@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 14: Stratification of the global minima" width="1600" height="900" loading="lazy">
+<img id="slide-15" src="/images/talks/dln-saddle-combinatorics/slide-15.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-15.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-15@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 15: Link with SLT" width="1600" height="900" loading="lazy">
+<img id="slide-16" src="/images/talks/dln-saddle-combinatorics/slide-16.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-16.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-16@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 16: Discussion" width="1600" height="900" loading="lazy">
+<img id="slide-17" src="/images/talks/dln-saddle-combinatorics/slide-17.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-17.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-17@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 17: Main result" width="1600" height="900" loading="lazy">
+<img id="slide-18" src="/images/talks/dln-saddle-combinatorics/slide-18.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-18.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-18@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 18: What about saddle points?" width="1600" height="900" loading="lazy">
+<img id="slide-19" src="/images/talks/dln-saddle-combinatorics/slide-19.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-19.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-19@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 19: Critical points correspond to cyclic conditions" width="1600" height="900" loading="lazy">
+<img id="slide-20" src="/images/talks/dln-saddle-combinatorics/slide-20.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-20.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-20@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 20: The cyclic variety and critical locus" width="1600" height="900" loading="lazy">
+<img id="slide-21" src="/images/talks/dln-saddle-combinatorics/slide-21.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-21.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-21@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 21: Equivariance and decomposition of the cyclic variety" width="1600" height="900" loading="lazy">
+<img id="slide-22" src="/images/talks/dln-saddle-combinatorics/slide-22.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-22.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-22@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 22: Decomposition of the critical loci" width="1600" height="900" loading="lazy">
+<img id="slide-23" src="/images/talks/dln-saddle-combinatorics/slide-23.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-23.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-23@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 23: Sketch of proof" width="1600" height="900" loading="lazy">
+<img id="slide-24" src="/images/talks/dln-saddle-combinatorics/slide-24.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-24.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-24@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 24: Cyclic quiver" width="1600" height="900" loading="lazy">
+<img id="slide-25" src="/images/talks/dln-saddle-combinatorics/slide-25.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-25.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-25@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 25: Cyclic variety as a cyclic quiver representation" width="1600" height="900" loading="lazy">
+<img id="slide-26" src="/images/talks/dln-saddle-combinatorics/slide-26.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-26.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-26@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 26: Criticality kills the winding" width="1600" height="900" loading="lazy">
+<img id="slide-27" src="/images/talks/dln-saddle-combinatorics/slide-27.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-27.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-27@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 27: Indecomposables of a cyclic quiver with finite paths" width="1600" height="900" loading="lazy">
+<img id="slide-28" src="/images/talks/dln-saddle-combinatorics/slide-28.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-28.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-28@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 28: Indecomposable representations" width="1600" height="900" loading="lazy">
+<img id="slide-29" src="/images/talks/dln-saddle-combinatorics/slide-29.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-29.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-29@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 29: Cyclic rank patterns as the relevant geometric invariant" width="1600" height="900" loading="lazy">
+<img id="slide-30" src="/images/talks/dln-saddle-combinatorics/slide-30.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-30.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-30@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 30: Takeaways" width="1600" height="900" loading="lazy">
+<img id="slide-31" src="/images/talks/dln-saddle-combinatorics/slide-31.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-31.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-31@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 31: Future work" width="1600" height="900" loading="lazy">
+<img id="slide-32" src="/images/talks/dln-saddle-combinatorics/slide-32.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-32.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-32@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 32: SGD vs GD" width="1600" height="900" loading="lazy">
+<img id="slide-33" src="/images/talks/dln-saddle-combinatorics/slide-33.webp" srcset="/images/talks/dln-saddle-combinatorics/slide-33.webp 1600w, /images/talks/dln-saddle-combinatorics/slide-33@2x.webp 2560w" sizes="(max-width: 1312px) 100vw, 1280px" alt="Slide 33: Inversion formula" width="1600" height="900" loading="lazy">
+</main>
+</body>
+</html>
