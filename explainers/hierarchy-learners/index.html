@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hierarchy learners compared</title>
+<meta name="claude:search" content="An interactive comparison of four small neural networks trained on the random hierarchy model, a toy grammar: a residual tree tensor network, a deep and a shallow SwiGLU network and a deep linear network. Replay training and watch the parse tree of the grammar light up level by level in each network, then compare when each level is learned, the loss against compute, the features inside each layer and whether low features speed up higher levels.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#131120);--ink:light-dark(#17132b,#eeecf8);--sub:light-dark(#5c5872,#aaa5c4);--line:light-dark(#dedbea,#37324f);
+--hero:light-dark(#e8e3fb,#1d1838);--card:light-dark(#f6f4fd,#1b1730);
+--on:light-dark(#3a1fa8,#b7a9fb);--off:light-dark(#fbfaff,#2a2448);--mix:light-dark(#f0692a,#f08347);--ask:light-dark(#e39a00,#e9ab2b);
+--residual:light-dark(#257de0,#338ced);--deep:light-dark(#f47230,#e76624);--shallow:light-dark(#00b894,#00a888);--dln:light-dark(#f2a600,#d28e05);--tree:light-dark(#ee7fac,#e24d8b);--shuffled:light-dark(#ec4647,#eb6263);
+--l1:light-dark(#b3a2f2,#5a43c4);--l2:light-dark(#9080ea,#7a64e0);--l3:light-dark(#6a4ce2,#9887ef);--l4:light-dark(#4a2fb8,#b9adf6);--l5:light-dark(#2c1a78,#ddd7fc);--l6:light-dark(#1b0f52,#eeebff);--l7:light-dark(#0f0833,#ffffff);--l7:light-dark(#191919,#ffffff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(30px,4.5vw,66px);padding-inline:max(5vw,16px)}
+.in{max-width:1180px;margin:auto}
+.hero{background:var(--hero);padding-block:clamp(22px,3vw,40px)}
+h1{font-size:clamp(32px,3.75vw,46px);line-height:1.05;font-weight:800;letter-spacing:-.022em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:clamp(25px,3vw,36px);line-height:1.1;font-weight:800;letter-spacing:-.015em;margin:0 0 14px;max-width:26ch;text-wrap:balance}
+h3{font-size:17.5px;line-height:1.3;font-weight:700;margin:0 0 6px}
+p{margin:0 0 14px;max-width:68ch}.lead{font-size:clamp(16.5px,1.35vw,18px);max-width:104ch;margin:0}
+a{color:inherit;text-underline-offset:3px}small,.note{font-size:14px;color:var(--sub);line-height:1.45}
+.alt{background:var(--card)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:28px 44px;align-items:start}
+.stage{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);gap:10px 36px;margin-top:16px;align-items:start}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}}
+svg{display:block;width:100%;overflow:visible}svg text{fill:var(--ink);font-family:inherit}svg .s{fill:var(--sub)}
+.bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:16px}
+.seg{display:flex;flex-wrap:wrap;gap:4px}.stage .seg button{padding:0 11px;font-size:14.5px}
+button{font:600 15px/1 inherit;font-family:inherit;color:var(--ink);background:transparent;border:1.5px solid var(--ink);border-radius:9px;min-height:44px;padding:0 14px;cursor:pointer}
+button[aria-pressed=true],button.go{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--mix);outline-offset:2px}
+input[type=range]{flex:1 1 220px;height:44px;accent-color:var(--on);font-size:16px}
+.read{display:flex;flex-wrap:wrap;gap:4px 26px;margin:0;font-variant-numeric:tabular-nums}
+.read div{display:grid}.read dt{font-size:14px;color:var(--sub)}.read dd{margin:0;font-size:25px;font-weight:700;line-height:1.15}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--sub);margin:6px 0 0;padding:0;list-style:none}
+.key i{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:6px}
+.key .dot{width:12px;height:12px;border:0;border-radius:50%}
+figure{margin:0}figcaption{font-size:14.5px;color:var(--sub);margin-top:8px;max-width:64ch;line-height:1.45}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:normal;font-size:15px}
+th,td{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600;color:var(--sub);font-size:14px}
+details{margin-top:10px;font-size:15px}summary{cursor:pointer;color:var(--sub);font-size:14.5px;min-height:32px}
+.nodes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:26px 30px;margin:22px 0 0}
+.nodes>div{border-top:4px solid var(--c);padding-top:12px}.nodes p{font-size:15.5px;margin:0 0 8px}
+.eq{font-size:17px;font-weight:500;font-family:"STIX Two Math","Cambria Math",Georgia,serif;margin:0 0 8px;font-style:italic}
+.eq b{font-style:normal}
+.big{font-size:clamp(38px,5vw,60px);font-weight:800;letter-spacing:-.02em;line-height:1;margin:0 0 6px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:24px 34px;margin:26px 0 0}.facts p{font-size:15.5px;margin:0}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13.5px;line-height:1.4;padding:7px 10px;border-radius:7px;max-width:270px;display:none;font-variant-numeric:tabular-nums}
+#tip b{font-weight:700}.words{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+ul.plain{margin:0;padding-left:20px;max-width:68ch}ul.plain li{margin-bottom:8px}
+nav{display:flex;gap:20px;font-size:15px;margin-top:4px}nav a{flex:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.four{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 26px}
+.tp{margin:0}.tph{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;font-size:14px;color:var(--sub);margin-bottom:2px}
+@media(max-width:520px){.four{gap:14px 14px}.tph{font-size:13px}.tph b{font-size:14px;width:100%}}
+.tph b{color:var(--ink);font-size:15.5px;margin-right:auto}.tph b i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px;vertical-align:-1px;background:var(--c)}
+.multi{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px 30px;margin-top:10px}.multi.m4{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.mv{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 6.5em;gap:12px;align-items:center;font-size:15px;margin:6px 0;font-variant-numeric:tabular-nums}
+.mv div{display:flex;flex-direction:column;gap:2px}.mv i{display:block;height:7px;border-radius:0 4px 4px 0}.mv b{font-weight:600;text-align:right;white-space:nowrap}
+#verdict td:first-child{white-space:nowrap;font-weight:600}#verdict b{font-weight:700}#verdict td small{display:block;margin-top:2px}
+@media(max-width:640px){.stack thead{display:none}.stack,.stack tbody,.stack tr,.stack td{display:block;width:auto}.stack tr{padding:12px 0;border-bottom:1px solid var(--line)}
+.stack td{border:0;padding:3px 0;display:grid;grid-template-columns:9.5em 1fr;gap:0 10px}.stack td:first-child{display:block;font-size:16px;padding-bottom:6px}
+.stack td::before{content:attr(data-h);color:var(--sub);font-size:14px;grid-row:span 2}.stack td:first-child::before{content:none}}
+@media(max-width:640px){.stack th[scope=row]{display:block;font-size:16px;padding:0 0 6px;border:0;text-align:left}}
+.seg.small button{min-height:40px;font-size:14.5px;padding:0 11px}
+</style>
+</head>
+<body>
+<header class="band hero"><div class="in">
+<h1 id="h1">Both deep networks learn the grammar level by level; only the residual tree builds each symbol from the symbols of its halves</h1>
+<p class="lead" id="lead">We trained four networks the same way on a toy grammar. The residual tree and a deep SwiGLU network both learn every level from the bottom up; a shallow SwiGLU network stalls before the top level, and a deep linear network stops after the first. The tree needs <span data-t="sent16"></span> times fewer sentences at 16 tokens and <span data-t="sent32"></span> times fewer at 32. A causal test shows how the two deep models build their symbols. The residual tree holds each part's symbol as a small variable and computes the next symbol from it; the deep SwiGLU network reads small blocks of tokens as wholes. Read strictly, the criteria we fixed in advance pass for no network; the residual tree misses two bars, one at the smallest size and one it cannot reach because it learns its low levels so fast.</p>
+<div class="stage">
+<div class="four">
+<figure class="tp" style="--c:var(--residual)"><div class="tph"><b><i></i>Residual tree</b><span id="lv-residual"></span><span id="ls-residual"></span></div><svg id="t-residual" role="img" aria-label="Parse tree of the grammar, coloured by what the residual tree has learned"></svg></figure>
+<figure class="tp" style="--c:var(--deep)"><div class="tph"><b><i></i>Deep SwiGLU</b><span id="lv-deep"></span><span id="ls-deep"></span></div><svg id="t-deep" role="img" aria-label="Parse tree of the grammar, coloured by what the deep SwiGLU network has learned"></svg></figure>
+<figure class="tp" style="--c:var(--shallow)"><div class="tph"><b><i></i>Shallow SwiGLU</b><span id="lv-shallow"></span><span id="ls-shallow"></span></div><svg id="t-shallow" role="img" aria-label="Parse tree of the grammar, coloured by what the shallow SwiGLU network has learned"></svg></figure>
+<figure class="tp" style="--c:var(--dln)"><div class="tph"><b><i></i>Deep linear</b><span id="lv-dln"></span><span id="ls-dln"></span></div><svg id="t-dln" role="img" aria-label="Parse tree of the grammar, coloured by what the deep linear network has learned"></svg></figure>
+</div>
+<div><dl class="read"><div><dt>training sentences seen</dt><dd id="o-x">0</dd></div></dl>
+<div class="bar" style="margin-top:8px"><button id="play" class="go">Play</button><input id="time" type="range" min="2" max="8" step="0.01" value="6" aria-label="training sentences, log scale"></div>
+<figure style="margin-top:10px"><svg id="loss" role="img" aria-label="Loss of the four networks against training sentences"></svg><ul class="key" id="k-loss"></ul></figure>
+<figure style="margin-top:12px"><svg id="coef" role="img" aria-label="Acquisition coefficient of each level for the chosen network"></svg></figure>
+<div class="seg small" id="focus" role="group" aria-label="network shown in the chart of levels"></div></div>
+</div>
+<ul class="key"><li><i class="dot" style="background:var(--on)"></i>the prediction uses this symbol or token correctly</li><li><i style="color:var(--on)"></i>used through the symbol only</li><li><i style="color:var(--mix)"></i>used, but synonyms are told apart</li><li>line width: directions used (7 carries a whole symbol)</li><li><i style="color:var(--ink)"></i>levels learned, on the path to the predicted token</li></ul>
+<p class="note" style="margin-top:8px">One run per network, 16 tokens, the same grammar and the same training sentences. Hover a node or a token for its numbers.</p>
+</div></header>
+
+<main>
+<section class="band" id="verdict-band"><div class="in">
+<h2 id="h-verdict">Shallow and linear networks fail on reach and on inner features; the strict test passes for no network</h2>
+<p>We fixed four criteria before the main runs. A network <em>learns hierarchically</em> if it meets all four.</p>
+<div class="facts">
+<p><b>Reaches every level.</b> At 16 and 32 tokens, every level is learned in all 3 grammars within the budget of training sentences.</p>
+<p><b>Bottom up.</b> Levels are learned in order, each at least 1.5 times later than the one below.</p>
+<p><b>Builds the symbols inside.</b> At 16 tokens, in at least 5 of 6 runs, some hidden layer comes to respond to each block of tokens through its symbol only, lower blocks first, and before the level that needs the block.</p>
+<p><b>Reuses low features.</b> After training on a grammar that shares only its low rules, levels 3 and 4 are learned at least twice as fast as after an unrelated grammar, and faster than after one that shares only its high rules.</p>
+</div>
+<div class="scroll" style="margin-top:26px"><table id="verdict" class="stack"></table></div>
+<p class="note" style="margin-top:10px" id="n-verdict">Each network at the width and learning rate that did best at each size; the tree-wired SwiGLU and the residual tree on shuffled tokens are controls. The residual tree misses the order criterion only at 8 tokens, where levels 1 and 2 come 1.40 times apart in one grammar at its best setting (1.5 was required; at its best setting at 16, 32 and 64 tokens every gap is at least 1.53). The deep SwiGLU network misses the inner-feature criterion in 2 runs of 6, by 4 to 5% in time.</p>
+</div></section>
+
+<section class="band alt" id="networks"><div class="in">
+<h2>Four networks, one task, one training</h2>
+<div class="two"><div>
+<p>The task is the one of the first study. A random hierarchy grammar with 8 letters and 4 rules per letter writes sentences of 16 or 32 tokens; a network reads all tokens but the last and predicts the last. The best guess sharpens in levels: level <em>l</em> needs the symbols of the blocks of height <em>l</em> − 1 next to the predicted token.</p>
+<p>Every network is trained the same way: Adam with a constant rate, batches of 512 fresh sentences, squared error against the actual last token. No sentence is seen twice. The loss we plot is measured against the exact best prediction: 100% is a network that has learned nothing, 0% the best possible. The SwiGLU and linear networks use the maximal-update parametrisation, so their hidden features move by an amount that does not shrink with width: the feature-learning regime, checked below.</p>
+</div><div class="nodes" id="kinds" style="margin:0"></div></div>
+</div></section>
+
+<section class="band" id="order-band"><div class="in">
+<h2 id="h-order">Every network learns bottom up; the residual tree reaches the top <span data-t="sent"></span> times sooner</h2>
+<p>The acquisition coefficient of level <em>l</em> is the share of that level's part of the best prediction the network has learned. A level counts as learned when its coefficient stays above one half. Median and range over 6 runs (3 grammars, 2 starts).</p>
+<div class="bar"><div class="seg small" id="acqL" role="group" aria-label="number of tokens"></div><ul class="key" id="k-acq" style="margin:0"></ul></div>
+<div class="multi"><svg id="a-residual" role="img" aria-label="Acquisition coefficients, residual tree"></svg><svg id="a-deep" role="img" aria-label="Acquisition coefficients, deep SwiGLU"></svg><svg id="a-shallow" role="img" aria-label="Acquisition coefficients, shallow SwiGLU"></svg><svg id="a-dln" role="img" aria-label="Acquisition coefficients, deep linear"></svg><svg id="a-tree" role="img" aria-label="Acquisition coefficients, tree-wired SwiGLU"></svg><svg id="a-shuffled" role="img" aria-label="Acquisition coefficients, residual tree on shuffled tokens"></svg></div>
+<p class="note" id="n-acq">Deep linear panels: the best linear predictor gets level 1 entirely and only a few percent of level 2, so no linear network can go further.</p>
+<div class="two" style="margin-top:34px"><figure><h3>When each level is learned</h3><svg id="order" role="img" aria-label="Training sentences until each level is learned, per network"></svg><ul class="key" id="k-order"></ul><div class="bar"><div class="seg small" id="orderL" role="group" aria-label="number of tokens"></div></div>
+<figcaption id="c-order">Sentences until each level is learned, at each network's best width and learning rate, median over 3 grammars. Open circles: not learned within the budget in the median grammar. Dashed: the two controls.</figcaption></figure>
+<div id="t-order"><p>Trained from scratch, no network ever learns a level before a lower one, in any run. What differs is how far they get and how fast: at 16 tokens the residual tree has every level by <span data-t="res16"></span> sentences at its best setting, the deep SwiGLU network by <span data-t="deep16"></span>; the shallow network never learns level 4, and the deep linear network never learns level 2.</p><p>The residual tree also spaces its levels less: each comes 1.4 to 8.5 times after the one before, against 2 to 24 times for the deep SwiGLU network, where each new level costs more than the last. At 8 tokens the residual tree's levels 1 and 2 can come as close as 1.40 times apart, which is where it misses the order criterion.</p></div></div>
+</div></section>
+
+<section class="band alt" id="compute-band"><div class="in">
+<h2 id="h-compute">The residual tree needs <span data-t="comp"></span> times less compute</h2>
+<div class="two"><figure><h3>Lowest loss reached at each compute</h3><svg id="compute" role="img" aria-label="Loss against training compute for each network"></svg><ul class="key" id="k-compute"></ul><div class="bar"><div class="seg small" id="computeL" role="group" aria-label="number of tokens"></div></div>
+<figcaption id="c-compute">Lowest loss reached at each compute, over every width and rate that was run, geometric mean (line) and range (band) over 3 grammars. Compute counts the operations of every training step.</figcaption></figure>
+<figure><h3>Compute to learn every level</h3><svg id="cost" role="img" aria-label="Compute to learn every level against the number of tokens"></svg><ul class="key" id="k-cost"></ul>
+<figcaption id="c-cost">Compute until every level is learned, with the cheapest width and rate for each grammar, median over 3 grammars. Open circles: not learned within the budget. At 64 tokens only the residual tree was run, at one width.</figcaption></figure></div>
+</div></section>
+
+<section class="band" id="inside"><div class="in">
+<h2 id="h-inside">The residual tree builds each symbol before it uses it; the shallow and linear networks never build them</h2>
+<p>Layer purity asks whether a hidden layer responds to a block of tokens through the block's symbol. We change the block either to a synonym expansion of the same symbol or to an expansion of another symbol, and measure the share of the layer's response that the synonym swap leaves unchanged. Chance is about 25% for blocks of height 1 and under 7% above. The dashed lines mark when the level that needs each block is learned.</p>
+<ul class="key" id="k-pur"></ul>
+<div class="multi m4"><svg id="p-residual" role="img" aria-label="Layer purity, residual tree"></svg><svg id="p-deep" role="img" aria-label="Layer purity, deep SwiGLU"></svg><svg id="p-shallow" role="img" aria-label="Layer purity, shallow SwiGLU"></svg><svg id="p-dln" role="img" aria-label="Layer purity, deep linear"></svg></div>
+<p class="note" id="n-inside">Median over 6 runs. Residual tree: each block becomes pure before its level is learned in all 6 runs, the level coming 1.1 to 1.9 times later. Deep SwiGLU: purity rises bottom up and with depth, but blocks of heights 2 and 3 become pure together with their level (the level comes 0.95 to 1.19 times the time of the purity), so it meets the criterion in 4 runs of 6. Shallow SwiGLU: blocks of heights 2 and 3 never reach one half. Deep linear: near chance above height 1.</p>
+<div class="two" style="margin-top:30px"><div><h3>The features move: this is the feature-learning regime</h3><p>How far each layer's representation of fixed sentences ends from where it started, as one minus its CKA similarity to the start (0: unchanged; 1: unrelated). One bar per hidden layer, last evaluation.</p></div>
+<div id="moved"></div></div>
+</div></section>
+
+<section class="band alt" id="reuse"><div class="in">
+<h2 id="h-reuse">Every nonlinear network reuses its low features, so reuse does not tell them apart</h2>
+<p>The target grammar takes its rules of heights 1 and 2 from one grammar and its higher rules from another. Each network starts either from scratch or from weights trained on a donor grammar that shares the target's lower rules only, its upper rules only, or no rule. If a network builds the high levels out of the low features, the donor with the same low rules should speed up levels 3 and 4 the most.</p>
+<ul class="key" id="k-reuse"></ul>
+<div class="multi m4"><svg id="r-residual" role="img" aria-label="Reuse study, residual tree"></svg><svg id="r-deep" role="img" aria-label="Reuse study, deep SwiGLU"></svg><svg id="r-shallow" role="img" aria-label="Reuse study, shallow SwiGLU"></svg><svg id="r-tree" role="img" aria-label="Reuse study, tree-wired SwiGLU"></svg></div>
+<p class="note" id="n-reuse">Median over 3 grammars. Level 3 comes 8 to 15 times sooner after a donor that shares the low rules than after an unrelated donor, and 2.4 to 6.3 times sooner than from scratch; a donor that shares only the upper rules helps at most 12%. Level 4 gains nothing of its own: from every start it comes about the same multiple of time after level 3, so its gain is level 3's carried forward. Reuse shows that the low symbols are kept and used by the next level, not how they are computed, nor that higher symbols are built from them. The next section tests that.</p>
+</div></section>
+
+<section class="band" id="compose"><div class="in">
+<h2 id="h-compose">Only the residual tree builds each symbol from its halves; the deep SwiGLU network looks up small blocks whole</h2>
+<p>Purity and reuse leave one question open. Does a network compute the symbol of a block <em>from the symbols of its two halves</em>, and do its later layers read only those symbols? Call this composition. A network could instead learn each block as a whole, keep token detail along with the symbol, or hold a symbol that can be read out but is not what later layers use. We tested composition against these alternatives with two tests, fixed before running them.</p>
+<div class="facts" id="hyp">
+<p><b>Composition.</b> Some layer holds a variable equal to the sub-block's symbol, whatever its tokens. After that layer, the network depends on those tokens only through the variable.</p>
+<p><b>Flat lookup.</b> The network maps a whole block of tokens to its effect. No variable for the halves appears on the way.</p>
+<p><b>Token detail.</b> A variable for the sub-block exists, but it carries more than the symbol, and later layers use the extra.</p>
+<p><b>Decodable, unused.</b> The symbol can be read from some layer, but later layers do not take it from there.</p>
+<p><b>No symbol.</b> The network cannot compute the symbol of a pair at all, as for a linear network.</p>
+</div>
+
+<h3 style="margin-top:34px">Test 1: swap a symbol inside the network</h3>
+<div class="two"><div>
+<p>Take a sentence and a sub-block in it, here tokens 11 and 12, whose symbol is <b id="sw-z"></b>. Draw an unrelated sentence whose tokens 11 and 12 have another symbol, <b id="sw-zp"></b>. Run the network on the first sentence, but at one hidden layer replace 7 numbers by their values on the second: 7 is what it takes to tell 8 symbols apart. If these 7 numbers are the sub-block's symbol, and the rest of the network reads the sub-block only through them, the output becomes what the network says on the <em>counterfactual</em>: the first sentence with tokens 11 and 12 alone rewritten as another expansion of <b class="sw-zp"></b>.</p>
+<p>The 7 directions are fitted on 4,096 pairs and scored on 2,048 others. <b>Fidelity</b> F is 1 when the swapped output is the counterfactual one and 0 when the swap does no better than not swapping. <b>Purity</b> Π is 1 when the 7 numbers do not move as the sub-block is rewritten with the same symbol. A sub-block passes at a layer with F ≥ 0.8 and Π ≥ 0.8. A network passes in a run when every sub-block it can be tested on passes at some layer, and passes the test in 5 runs of 6.</p>
+</div>
+<figure><svg id="swapfig" role="img" aria-label="A sentence, an unrelated sentence and the counterfactual, with the swapped sub-block marked"></svg>
+<figcaption>One pair from grammar 0. The sub-block (tokens 11–12) lies inside block 2 (tokens 9–12), which the network needs for level 3. The unrelated sentence differs everywhere else too, so swapping a code for the whole block would bring in the wrong block.</figcaption></figure></div>
+<div class="scroll" style="margin-top:22px"><table id="hyptab"><thead><tr><th>if the network…</th><th>the swap gives</th></tr></thead><tbody>
+<tr><td>composes</td><td>F and Π near 1 at the layer that holds the symbol</td></tr>
+<tr><td>looks up whole blocks</td><td>F low: the 7 numbers bring the unrelated sentence's whole block, not the counterfactual one</td></tr>
+<tr><td>keeps token detail</td><td>Π low, or F low because 7 numbers are not enough</td></tr>
+<tr><td>holds the symbol but does not use it there</td><td>F low at layers where a linear probe still reads the symbol</td></tr>
+<tr><td>has no symbol, or one hidden layer</td><td>F low at every layer: a swap before a linear readout shifts the output by the same amount in every sentence, the true change does not</td></tr>
+</tbody></table></div>
+<p style="margin-top:22px">Sub-blocks tested: the two halves of block 2, and the four quarters and two halves of block 3, in each run where the level that needs the block (3 or 4) is learned. The networks are trained as in the main runs, at 16 tokens, 3 grammars × 2 starts.</p>
+<div class="scroll" style="margin-top:14px"><table id="k1tab" class="stack"></table></div>
+<p class="note" id="n-k1tab">F and Π at the layer where both are highest, median over runs and sub-blocks; “pass” is the share of (run, sub-block) pairs that pass. Untrained networks give F at most 0.38 (residual tree) and 0.01 (the others), so the method does not pass a network for its wiring alone. Deep SwiGLU: a linear probe reads the symbol of two-token sub-blocks from layer 1 at 91 to 98%, yet no 7 numbers there carry their effect; the same fit finds a variable for the four-token halves of block 3 in that layer (F 0.96). Tree-wired SwiGLU: F is 1.00, but in 4 runs some two-token variables move with synonyms (Π down to 0.64), which fails the test as written.</p>
+<div class="two" style="margin-top:30px"><figure><h3>Layer by layer</h3><svg id="k1layers" role="img" aria-label="Fidelity, purity and probe accuracy of the swap at each hidden layer"></svg><ul class="key" id="k-k1layers"></ul>
+<div class="bar"><div class="seg small" id="k1net" role="group" aria-label="network"></div></div><div class="bar" style="margin-top:6px"><div class="seg small" id="k1grp" role="group" aria-label="sub-blocks"></div></div>
+<figcaption id="c-k1layers">Median over runs and sub-blocks. The probe is a linear read-out of the sub-block's symbol from the layer (chance 12.5%): it shows what decoding alone would conclude.</figcaption></figure>
+<figure><h3>Over training</h3><svg id="k1time" role="img" aria-label="Fidelity and purity of the swap over training, with the level that needs the block"></svg><ul class="key" id="k-k1time"></ul>
+<figcaption id="c-k1time">One sub-block of the group, at the layer that is best at the end, median over the runs where the level is learned. F and Π are drawn once the network uses the sub-block: its output moves at least a tenth as much as the exact prediction when the sub-block's symbol changes.</figcaption></figure></div>
+
+<h3 style="margin-top:34px">Test 2: learn new upper rules on frozen building blocks</h3>
+<p>After training, each network meets a new grammar with the same rules of heights 1 and 2 and new rules above. If its first two stages hand over the symbols of heights 1 and 2, freezing them should not slow the learning of the new upper levels, and it should be much faster than starting from scratch. A network that keeps whole-block codes tied to the old upper rules, or token detail, would be slowed or stopped. Frozen stages: the leaf maps and nodes of heights 1 and 2 for the trees, layers 1 and 2 for the deep networks, the one hidden layer of the shallow network. A network passes if, with two stages frozen, every new level it learns from scratch is learned no later than twice the time with every weight free and at least twice as soon as from scratch (median of 6 runs).</p>
+<ul class="key" id="k-k2"></ul>
+<div class="multi m4"><svg id="k2-residual" role="img" aria-label="Frozen building blocks, residual tree"></svg><svg id="k2-deep" role="img" aria-label="Frozen building blocks, deep SwiGLU"></svg><svg id="k2-shallow" role="img" aria-label="Frozen building blocks, shallow SwiGLU"></svg><svg id="k2-tree" role="img" aria-label="Frozen building blocks, tree-wired SwiGLU"></svg></div>
+<p class="note" id="n-k2">Median over 6 runs, budget 2.5·10⁷ sentences. Residual tree: two frozen stages cost 1.43 and 1.38 times the free time, within the bar, but learning from scratch is only 1.44 and 1.68 times slower. From scratch it has levels 1 and 2 by 4.4·10⁴ sentences, so a head start on them cannot gain much; we set that bar without foreseeing this. Freezing a third stage, whose rules did change, slows level 4 89-fold: the frozen nodes pass on the old symbol, not token detail. Deep SwiGLU: level 4 takes 2.85 times its free time with two layers frozen. Its first layer already holds the height-2 symbols, so two frozen layers cover more than the unchanged rules; with one frozen layer it meets both bars. Shallow SwiGLU: the readout alone never learns the new level 3. Tree-wired SwiGLU: meets both bars.</p>
+</div></section>
+
+<section class="band alt" id="limits"><div class="in">
+<h2>What this does not show</h2>
+<ul class="plain" id="l-limits">
+<li><b>The trees are told the grammar's tree.</b> The residual tree and the tree-wired SwiGLU read the tokens along the parse tree of the grammar; the deep and shallow networks must find it. The residual tree on shuffled tokens shows how much that matters.</li>
+<li><b>One family of tasks.</b> Binary grammars with 8 letters and 4 rules each, up to 32 tokens (64 for the residual tree alone).</li>
+<li><b>One optimiser and a small grid.</b> Adam at a constant rate, 3 or 4 widths and 3 rates per network, a fixed budget of sentences. Schedules, larger widths or longer training could move the SwiGLU networks.</li>
+<li><b>Thresholds are ours.</b> One half for learned and pure, 0.8 for pure at the end, 1.5 and 2 for the ratios. They were fixed before the main runs.</li>
+<li><b>Layer purity is about a whole layer.</b> Units that training leaves alone keep telling synonyms apart, and a wide layer has many of them. A network can predict through its symbols while its hidden layer as a whole stays impure.</li>
+<li><b>Composition was tested at 16 tokens, at one setting per network.</b> The swap looks for 7-number variables in whole layers; it cannot see symbols built inside one layer.</li>
+<li><b>Two bars of the relearning test bound in ways we did not foresee</b>: the bar against scratch, for a network that learns its low levels fast, and the mapping of layers to heights in the deep SwiGLU network. Both are reported as fixed.</li>
+<li><b>Reuse is measured against a trained start.</b> Any donor slows the levels it does not share: a network trained on an unrelated grammar learns more slowly than one from scratch.</li>
+</ul>
+<p class="note" style="margin-top:18px">Full numbers, the protocol fixed before the runs and the code are in the repository: <code>report/comparison/README.md</code>, <code>PROTOCOL_COMPARISON.md</code>. The first explainer, on tree networks alone, is the companion page.</p>
+</div></section>
+</main>
+<div id="tip" role="tooltip"></div>
+<script src="data.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

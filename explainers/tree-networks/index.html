@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tree networks learn hierarchies</title>
+<meta name="claude:search" content="An interactive explainer of an experiment in which tree tensor networks learn the random hierarchy model, a toy grammar. Replay a training run and watch the data tree and the network tree light up level by level as the loss falls, compare five kinds of tree, draw sentences from the grammar, and read the charts of learning time, first plateau, interventions and sampled training. Also known as the TTN feature learning explainer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#131120);--ink:light-dark(#17132b,#eeecf8);--sub:light-dark(#5c5872,#aaa5c4);--line:light-dark(#dedbea,#37324f);
+--hero:light-dark(#e8e3fb,#1d1838);--card:light-dark(#f6f4fd,#1b1730);
+--on:light-dark(#3a1fa8,#b7a9fb);--off:light-dark(#fbfaff,#2a2448);--mix:light-dark(#f0692a,#f08347);--ask:light-dark(#e39a00,#e9ab2b);
+--residual:light-dark(#257de0,#338ced);--constant:light-dark(#f47230,#e76624);--bias:light-dark(#00b894,#00a888);--vacuum:light-dark(#f2a600,#d28e05);--generic:light-dark(#85818f,#918da0);
+--lcn:light-dark(#6a4ce2,#9887ef);--shallow:light-dark(#008a17,#0aac23);--bad:light-dark(#d63a3b,#eb6263);
+--l1:light-dark(#b3a2f2,#5a43c4);--l2:light-dark(#9080ea,#7a64e0);--l3:light-dark(#6a4ce2,#9887ef);--l4:light-dark(#4a2fb8,#b9adf6);--l5:light-dark(#2c1a78,#ddd7fc);--l6:light-dark(#1b0f52,#eeebff);--l7:light-dark(#0f0833,#ffffff);--l7:light-dark(#191919,#ffffff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(30px,4.5vw,66px);padding-inline:max(5vw,16px)}
+.in{max-width:1180px;margin:auto}
+.hero{background:var(--hero);padding-block:clamp(22px,3vw,40px)}
+h1{font-size:clamp(32px,3.75vw,46px);line-height:1.05;font-weight:800;letter-spacing:-.022em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:clamp(25px,3vw,36px);line-height:1.1;font-weight:800;letter-spacing:-.015em;margin:0 0 14px;max-width:26ch;text-wrap:balance}
+h3{font-size:17.5px;line-height:1.3;font-weight:700;margin:0 0 6px}
+p{margin:0 0 14px;max-width:68ch}.lead{font-size:clamp(16.5px,1.35vw,18px);max-width:104ch;margin:0}
+a{color:inherit;text-underline-offset:3px}small,.note{font-size:14px;color:var(--sub);line-height:1.45}
+.alt{background:var(--card)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:28px 44px;align-items:start}
+.stage{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);gap:10px 36px;margin-top:16px;align-items:start}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}}
+svg{display:block;width:100%;overflow:visible}svg text{fill:var(--ink);font-family:inherit}svg .s{fill:var(--sub)}
+.bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:16px}
+.seg{display:flex;flex-wrap:wrap;gap:4px}.stage .seg button{padding:0 11px;font-size:14.5px}
+button{font:600 15px/1 inherit;font-family:inherit;color:var(--ink);background:transparent;border:1.5px solid var(--ink);border-radius:9px;min-height:44px;padding:0 14px;cursor:pointer}
+button[aria-pressed=true],button.go{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--mix);outline-offset:2px}
+input[type=range]{flex:1 1 220px;height:44px;accent-color:var(--on);font-size:16px}
+.read{display:flex;flex-wrap:wrap;gap:4px 26px;margin:0;font-variant-numeric:tabular-nums}
+.read div{display:grid}.read dt{font-size:14px;color:var(--sub)}.read dd{margin:0;font-size:25px;font-weight:700;line-height:1.15}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--sub);margin:6px 0 0;padding:0;list-style:none}
+.key i{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:6px}
+.key .dot{width:12px;height:12px;border:0;border-radius:50%}
+figure{margin:0}figcaption{font-size:14.5px;color:var(--sub);margin-top:8px;max-width:64ch;line-height:1.45}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:normal;font-size:15px}
+th,td{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600;color:var(--sub);font-size:14px}
+details{margin-top:10px;font-size:15px}summary{cursor:pointer;color:var(--sub);font-size:14.5px;min-height:32px}
+.nodes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:26px 30px;margin:22px 0 0}
+.nodes>div{border-top:4px solid var(--c);padding-top:12px}.nodes p{font-size:15.5px;margin:0 0 8px}
+.eq{font-size:17px;font-weight:500;font-family:"STIX Two Math","Cambria Math",Georgia,serif;margin:0 0 8px;font-style:italic}
+.eq b{font-style:normal}
+.big{font-size:clamp(38px,5vw,60px);font-weight:800;letter-spacing:-.02em;line-height:1;margin:0 0 6px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:24px 34px;margin:26px 0 0}.facts p{font-size:15.5px;margin:0}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13.5px;line-height:1.4;padding:7px 10px;border-radius:7px;max-width:270px;display:none;font-variant-numeric:tabular-nums}
+#tip b{font-weight:700}.words{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+ul.plain{margin:0;padding-left:20px;max-width:68ch}ul.plain li{margin-bottom:8px}
+nav{display:flex;gap:20px;font-size:15px;margin-top:4px}nav a{flex:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band hero"><div class="in">
+<h1>A tree network learns a hierarchy one level at a time</h1>
+<p class="lead" id="lead">Add a skip connection at every node of a tree tensor network, and it learns a toy grammar in stages. It first picks up what the nearest token says, then what each larger block says, and the features it has built for one level speed up the next. Without the skip, the same network learns nothing in our runs once it reads 16 tokens or more.</p>
+<div class="stage">
+<figure><svg id="tree" role="img" aria-label="The parse tree of the data above the tokens and the tensor network below them, coloured by what has been learned at the chosen training step"></svg></figure>
+<div><div class="seg" id="archs" role="group" aria-label="kind of tree"></div><div class="seg" id="depths" role="group" aria-label="depth" style="margin:6px 0 14px"></div><dl class="read"><div><dt>gradient step</dt><dd id="o-step">0</dd></div><div><dt>loss left to remove</dt><dd id="o-loss">100%</dd></div><div><dt>levels learned</dt><dd id="o-lev">0 of 4</dd></div></dl>
+<figure style="margin-top:14px"><svg id="curve" role="img" aria-label="Loss against training step for the chosen run, with the time each level is learned"></svg></figure>
+<figure><svg id="coef" role="img" aria-label="How much of each level has been learned against training step"></svg></figure>
+<div class="bar" style="margin-top:6px"><button id="play" class="go">Play</button><input id="time" type="range" min="0" max="100" value="60" aria-label="training step"></div></div>
+</div>
+<ul class="key"><li><i class="dot" style="background:var(--on)"></i>the prediction uses this symbol correctly</li><li><i style="color:var(--mix)"></i>signal still mixes synonyms</li><li><i style="color:var(--on)"></i>signal depends on the symbol only</li><li>line width and number: rank of the bond (7 carries the whole symbol)</li></ul>
+</div></header>
+
+<main>
+<section class="band" id="task"><div class="in">
+<h2>The task: guess the last token of a made-up language</h2>
+<div class="two"><div>
+<p>The random hierarchy model is a small grammar. A root symbol is one of 8 letters. Each letter is rewritten as a pair of letters by one of 4 rules, and each of those is rewritten again, until there are <em>d</em> tokens. Two pairs that come from the same letter are synonyms: swapping one for the other changes nothing about the rest of the sentence.</p>
+<p>The network reads all tokens but the last and predicts the last one. The best possible guess is known exactly, and it sharpens in steps. The neighbouring token gives level 1. The pair before it gives level 2, but only through the letter that pair stands for. The four before that give level 3, and so on. Level <em>l</em> needs the features of every height below it.</p>
+<div class="words"><button id="b-new">Draw a sentence</button><button id="b-syn">Swap a synonym</button></div>
+<div class="bar"><label for="reads">Levels read</label><input id="reads" type="range" min="0" max="4" step="1" value="4"><span id="o-reads"></span></div>
+</div><figure><svg id="rhm" role="img" aria-label="Parse tree of one sentence with its letters"></svg><svg id="post" role="img" aria-label="Best prediction of the last token"></svg>
+<figcaption id="c-post"></figcaption></figure></div>
+</div></section>
+
+<section class="band alt" id="nodes"><div class="in">
+<h2>What the node does with its two inputs decides everything</h2>
+<p>Each node of the network merges the vectors of its two children, <em>x</em> and <em>y</em>, with a trained tensor <em>A</em>. The output stays linear in each token and in each trained tensor, whichever version is used.</p>
+<div class="nodes" id="kinds"></div>
+<div class="two" style="margin-top:34px"><figure><h3>Time stuck at the start, plain tree</h3><svg id="wait" role="img" aria-label="Escape time against scale of the start for the plain tree"></svg><figcaption id="c-wait">Learning rate × steps before the loss drops by 1%. The slopes are −1.0, −5.1 and −13.1. Counting the tensors that must grow together predicts −(d−3), that is −1, −5 and −13.</figcaption></figure>
+<figure><h3>Same measurement, the other trees (16 tokens)</h3><svg id="wait2" role="img" aria-label="Escape time against scale of the start for the other trees"></svg><ul class="key" id="k-wait2"></ul><figcaption id="c-wait2">A wait of 35 at worst, not 10¹³. With biases it grows as the logarithm of the start scale. With a skip or a constant channel there is no wait.</figcaption></figure></div>
+</div></section>
+
+<section class="band" id="time-to-learn"><div class="in">
+<h2 id="h-time">Doubling the input makes learning 5 to 10 times longer</h2>
+<div class="two"><figure><h3>Steps until every level is learned</h3><svg id="scale" role="img" aria-label="Learning time against number of tokens"></svg><ul class="key" id="k-scale"></ul><figcaption id="c-scale">Medians over 12 grammars, and every one of these runs learned every level. For the residual tree the time grows 5 to 6 times per doubling up to 32 tokens, then about 10 times; the two others also slow down at 64. That is far from exponential, but it is not a clean power law either. The plain tree is absent: from 16 tokens on, it learned nothing, whatever the start scale and learning rate we tried.</figcaption></figure>
+<figure><h3>Residual tree: when each level is learned</h3><svg id="levels" role="img" aria-label="Learning time of each level against number of tokens"></svg><figcaption id="c-levels">The lines are nearly flat: a level takes about the same time whatever the size of the tree around it. A larger input only adds new levels, and their number grows as the logarithm of <em>d</em>. From level 2 on, each level takes about 5 to 10 times longer than the one before. The highest cost the most, partly because they carry a very small share of the target.</figcaption></figure></div>
+<div class="two" style="margin-top:34px"><figure><h3>Loss of the five trees, <span id="t-loss">16 tokens</span></h3><svg id="losses" role="img" aria-label="Loss curves of the five trees"></svg><ul class="key" id="k-loss"></ul><div class="bar"><div class="seg" id="ld" role="group" aria-label="depth of the loss chart"></div></div><figcaption id="c-loss">Median and full range of 9 runs per tree. 100% is a network that has learned nothing; 0% is the best possible prediction.</figcaption></figure>
+<figure><h3>Vocabulary: only the number of synonyms matters</h3><svg id="vocab" role="img" aria-label="Learning time against vocabulary size"></svg><ul class="key" id="k-vocab"></ul><figcaption id="c-vocab">Solid: half as many synonyms as letters, so both grow. The time then grows as v³ to v<sup>3.6</sup>, and the power rises slowly with depth. Dashed: always 4 synonyms. The time changes by less than a factor of 2. Vertical axis: learning rate × steps.</figcaption></figure></div>
+</div></section>
+
+<section class="band alt" id="help"><div class="in">
+<h2 id="h-help">Low-level features are what makes the high levels learnable</h2>
+<div class="two"><div><p>Learning in order could be a coincidence: perhaps high levels are simply slow. So we stepped in. We took the two lowest layers of a trained tree, put them in a fresh one, and trained again.</p>
+<p><b>Given the right features,</b> the fresh tree learns level 4 about 35 times sooner and level 5 about 39 times sooner. Freezing those layers changes little, so the gain comes from the features themselves.</p>
+<p><b>Given features of another grammar,</b> equally strong but wrong, it gains at most a factor 1.6.</p>
+<p><b>With the low layers frozen at their random start,</b> it learns level 1, which needs no features, and nothing after that in 120,000 steps.</p></div>
+<figure><h3>Steps to learn each level, 32 tokens</h3><svg id="inter" role="img" aria-label="Learning time of each level under each intervention"></svg><ul class="key" id="k-inter"></ul><figcaption id="c-inter">Median over 3 grammars and 2 starts. The red dot stands alone at level 1 because levels 2 to 5 were never learned.</figcaption></figure></div>
+</div></section>
+
+<section class="band" id="samples"><div class="in">
+<h2 id="h-samples">It also works on sampled data</h2>
+<div class="two"><div id="p-samples"><p>So far the networks were trained on the exact expected loss. Here they see fresh random sentences, 512 at a time.</p>
+<p><b>Plain SGD</b> takes nearly the same steps as the exact loss: at most 27% more for the residual tree. <b>Adam</b> needs 9 to 28 times fewer sentences, and the residual and constant-channel trees are then about equally fast.</p>
+<p><b>Two ReLU networks</b> serve as references. The one wired along the same tree learns every level from 7 to 39 times more sentences. The one with a single hidden layer and no tree misses the top levels from 16 tokens on.</p></div><figure class="scroll"><h3>Training examples until every level is learned</h3><table id="t-samples"></table><figcaption id="c-samples">Best learning rate of a small grid, best of SGD and Adam, 3 grammars. The ReLU networks were tuned no further than that, so read their numbers as orders of magnitude.</figcaption></figure></div>
+</div></section>
+
+<section class="band alt" id="verdict"><div class="in">
+<h2 id="h-verdict">Use the residual tree as the toy model</h2>
+<div class="two"><div><p>Three trees learn every level at every size tried, in order, from the bottom of the tree up: residual, constant channel and bias. The residual tree is the simplest, with one trained tensor per node. That is why we pick it, and not for speed: it needs the fewest steps of plain gradient descent only because it tolerates the largest learning rate. The constant channel is a close second. Like the constant channel, and unlike the bias, it learns equally fast from any small random start.</p>
+<p>It stays linear in each token and in each trained tensor, which is what a theory needs. Three measured facts are ready for one to explain:</p>
+<ul class="plain"><li>From level 2 on, each level takes about 5 to 10 times longer than the one before, and little longer in a larger tree.</li><li>At a fixed number of synonyms, the time hardly depends on the size of the vocabulary.</li><li>Bonds first carry raw tokens at high rank, then drop them for the symbol, at rank v − 1 = 7.</li></ul></div><div><h3>What this does not show</h3><ul class="plain" id="limits"><li>The network's tree matches the grammar's tree. We did not test a mismatch.</li><li>One family of grammars: two children per node, no ambiguity, square loss.</li><li>The cost of a new level still rises at 128 tokens, and we do not know where it settles. We had asked for a clean power law in advance, and none of the three trees gives one beyond 32 tokens.</li><li>Only the residual tree was run at 128 tokens.</li><li>Learning rates come from a coarse grid, so a gap of 2 to 3 times between trees is not a firm ranking.</li></ul></div></div>
+<details><summary>How everything is measured</summary><ul class="plain" id="defs"><li><b>Level.</b> Let p<sub>l</sub> be the best prediction from the last 2<sup>l</sup> − 1 tokens. Level <em>l</em> is the difference p<sub>l</sub> − p<sub>l−1</sub>. The differences are orthogonal and add up to the target.</li><li><b>How much of a level is learned.</b> The projection of the network's output on that level, divided by the level's own size: 0% absent, 100% learned. A level counts as learned once this stays above 50%.</li><li><b>Symbol learned.</b> The same projection for the information carried by one letter of the parse tree.</li><li><b>Rank of a bond.</b> The number of singular values of the network's function across that bond above 2% of the size of the target.</li><li><b>Signal depends on the symbol only.</b> The share of the signal on a bond that is a function of the letter above those tokens. The line turns violet above 50%.</li><li><b>Training.</b> Plain gradient descent on the exact expected loss, which a tree network allows us to compute. The section on sampled data uses fresh random sentences instead.</li><li><b>Settings.</b> 8 letters, 4 rules per letter, bond dimension 16. The main comparison uses 3 grammars and 3 random starts per cell; the charts of learning time against input size use 12 grammars. The replay shows the first grammar and the first start.</li></ul></details>
+<details><summary>Table: learning time by tree and input size</summary><div class="scroll"><table id="t-all"></table></div></details>
+</div></section>
+</main>
+<div id="tip" role="status"></div>
+<script src="data.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

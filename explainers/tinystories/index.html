@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tensor trees on TinyStories</title>
+<meta name="claude:search" content="An interactive report on training a residual tree tensor network on TinyStories, a corpus of simple children's stories, and comparing it with a GPT-style transformer, a bilinear transformer and deep and shallow ReLU networks. Replay training and watch which blocks of the preceding text each network learns to use, level by level, then compare when each level is learned, loss against compute and time, and a test of reuse on shuffled text.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#131120);--ink:light-dark(#17132b,#eeecf8);--sub:light-dark(#5c5872,#aaa5c4);--line:light-dark(#dedbea,#37324f);
+--hero:light-dark(#e8e3fb,#1d1838);--card:light-dark(#f6f4fd,#1b1730);
+--on:light-dark(#3a1fa8,#b7a9fb);--off:light-dark(#fbfaff,#2a2448);--mix:light-dark(#f0692a,#f08347);
+--ttn:light-dark(#257de0,#338ced);--gpt:light-dark(#f47230,#e76624);--bilin:light-dark(#e24d8b,#ee7fac);--mlp:light-dark(#00a888,#00b894);--mlp1:light-dark(#d28e05,#f2a600);
+--l1:light-dark(#cfc4f8,#4a3aa0);--l2:light-dark(#b3a2f2,#5a43c4);--l3:light-dark(#9080ea,#7a64e0);--l4:light-dark(#6a4ce2,#9887ef);--l5:light-dark(#4a2fb8,#b9adf6);--l6:light-dark(#2c1a78,#d3cbfa);--l7:light-dark(#1b0f52,#e8e4fd);--l8:light-dark(#000000,#ffffff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(30px,4.5vw,66px);padding-inline:max(5vw,16px)}
+.in{max-width:1180px;margin:auto}
+.hero{background:var(--hero);padding-block:clamp(22px,3vw,40px)}
+h1{font-size:clamp(32px,3.75vw,46px);line-height:1.05;font-weight:800;letter-spacing:-.022em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:clamp(25px,3vw,36px);line-height:1.1;font-weight:800;letter-spacing:-.015em;margin:0 0 14px;max-width:28ch;text-wrap:balance}
+h3{font-size:17.5px;line-height:1.3;font-weight:700;margin:0 0 6px}
+p{margin:0 0 14px;max-width:68ch}.lead{font-size:clamp(16.5px,1.35vw,18px);max-width:100ch;margin:0}
+a{color:inherit;text-underline-offset:3px}small,.note{font-size:14px;color:var(--sub);line-height:1.45}
+.alt{background:var(--card)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px 44px;align-items:start}
+.stage{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:10px 36px;margin-top:16px;align-items:start}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}}
+svg{display:block;width:100%;overflow:visible}svg text{fill:var(--ink);font-family:inherit}svg .s{fill:var(--sub)}
+.bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:14px}
+.seg{display:flex;flex-wrap:wrap;gap:4px}.seg button{padding:0 11px;font-size:14.5px}
+button{font:600 15px/1 inherit;font-family:inherit;color:var(--ink);background:transparent;border:1.5px solid var(--ink);border-radius:9px;min-height:44px;padding:0 14px;cursor:pointer}
+button[aria-pressed=true],button.go{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--mix);outline-offset:2px}
+input[type=range]{flex:1 1 200px;height:44px;accent-color:var(--on);font-size:16px}
+.read{display:flex;flex-wrap:wrap;gap:4px 26px;margin:14px 0 0;font-variant-numeric:tabular-nums}
+.read div{display:grid}.read dt{font-size:14px;color:var(--sub)}.read dd{margin:0;font-size:25px;font-weight:700;line-height:1.15}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--sub);margin:6px 0 0;padding:0;list-style:none}
+.key i{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:6px}
+figure{margin:0}figcaption{font-size:14.5px;color:var(--sub);margin-top:8px;max-width:66ch;line-height:1.45}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600;color:var(--sub);font-size:14px}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+details{margin-top:10px;font-size:15px}summary{cursor:pointer;color:var(--sub);font-size:14.5px;min-height:32px}
+.big{font-size:clamp(38px,5vw,60px);font-weight:800;letter-spacing:-.02em;line-height:1;margin:0 0 6px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:24px 34px;margin:24px 0 0}.facts p{font-size:15.5px;margin:0}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13.5px;line-height:1.4;padding:7px 10px;border-radius:7px;max-width:270px;display:none;font-variant-numeric:tabular-nums}
+ul.plain{margin:0;padding-left:20px;max-width:68ch}ul.plain li{margin-bottom:8px}
+nav{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:15px;margin-top:14px}nav a{flex:none}
+.bytes{display:grid;grid-template-columns:repeat(8,minmax(0,1fr)) 30px;gap:0 6px;margin-top:2px}
+.bytes div{font:13px/1.35 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;word-break:break-all;color:var(--sub);border-top:2px solid var(--line);padding-top:4px}
+.bytes div.nx{color:var(--mix);font-weight:700;border-color:var(--mix)}
+@media(max-width:700px){.bytes div{max-height:11em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 75%,transparent);mask-image:linear-gradient(#000 75%,transparent)}}
+.small{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:18px 26px;margin-top:10px}
+.small h3{font-size:15.5px;margin:0 0 2px}
+.heat{display:grid;gap:2px;font-size:13px;font-variant-numeric:tabular-nums}.heat span{aspect-ratio:1.6;border-radius:3px;display:grid;place-items:center}
+.spans{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px 30px;margin-top:12px}
+.spans ol{margin:6px 0 0;padding:0;list-style:none}.spans li{font:13.5px/1.45 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;word-break:break-all;padding:5px 0;border-bottom:1px solid var(--line);color:var(--sub)}
+.spans li b{color:var(--ink);background:color-mix(in oklab,var(--ttn) 22%,transparent);font-weight:700}
+.sample{font:14.5px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;background:var(--card);border-radius:10px;padding:14px 16px;margin-top:10px;max-width:100ch}
+.sample b{color:var(--ink)}
+.ok{font-weight:700}.no{color:var(--sub)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:600px){table{font-size:13.5px}}
+</style>
+</head>
+<body>
+<section class="band hero"><div class="in">
+<h1 id="headline">A tensor tree learns stories one block of context at a time, nearest first</h1>
+<p class="lead" id="lede">Five networks read the 255 bytes before each byte of a children's story and predict it. The window splits into blocks of 1, 2, 4, … 128 bytes, the leaves of a residual tree tensor network. The tree reaches 0.985 bits per byte with 3.7 M parameters and takes blocks 1 to 5 strictly in turn, in every seed; GPT reaches 0.787 and takes the far blocks in one jump; ReLU networks stop at the third or fourth block. A reference transformer says what each block can add; the acquisition coefficient a<sub>l</sub>, how much of it a network has picked up. Replay training below.</p>
+<div class="stage">
+<figure>
+<svg id="tree" height="250" role="img" aria-label="The window of 255 bytes as eight blocks, coloured by how much each network's prediction depends on them"></svg>
+<div class="bytes" id="bytes"></div>
+<figcaption>The window ends at the next byte to predict (right, the <b>b</b> of "ball", 120 bytes after the ball was last named). Each column is one block, its sub-blocks below it; a node's colour is how much the prediction moves when that part of the window is replaced by text from another story (log scale, 0.001 to 1). The bar under each block is its acquisition coefficient; a ring marks a level acquired (a<sub>l</sub> stays above ½).</figcaption>
+</figure>
+<div>
+<div class="seg" id="archs" role="group" aria-label="Network"></div>
+<div class="bar"><button id="play" class="go">Play</button><input type="range" id="t" min="0" max="1" value="1" aria-label="Training time"></div>
+<dl class="read">
+<div><dt>Positions trained</dt><dd id="r-pos">–</dd></div>
+<div><dt>Loss (bits per byte)</dt><dd id="r-loss">–</dd></div>
+<div><dt>Levels acquired</dt><dd id="r-lev">–</dd></div>
+</dl>
+<svg id="mini" height="200" style="margin-top:12px" role="img" aria-label="Acquisition coefficients of the eight levels over training"></svg>
+<p class="note" id="arch-note" style="margin-top:6px"></p>
+</div>
+</div>
+<nav class="scroll"><a href="#order">Order</a><a href="#scaling">Scaling</a><a href="#reuse">Reuse</a><a href="#features">Features</a><a href="#writing">Samples</a><a href="#bilinear">Bilinear</a><a href="#verdict">Verdict</a><a href="#method">Method</a></nav>
+</div></section>
+
+<section class="band" id="order"><div class="in">
+<h2 id="order-h">The tree takes each block in turn; GPT takes the far ones at once</h2>
+<p id="order-p">The tree acquires levels 1 to 5 at about 3·10⁵, 8·10⁵, 4·10⁶, 3·10⁷ and 2·10⁸ positions, 2 to 8.5 times apart, in the same order in all three seeds, and levels 2 and 3 sooner than any other network. GPT acquires all eight levels, but after level 3 the far ones rise together from 10⁷ positions, and level 8 comes before level 6 in every seed: attention reads an earlier byte at any distance once it reads it at all. The bilinear transformer keeps the order but is 2 to 10 times slower than GPT at each level; the ReLU networks stop at level 3 (level 4 in one deep-network seed).</p>
+<div class="two">
+<figure><svg id="times" height="300" role="img" aria-label="Acquisition time of each level, per network"></svg>
+<ul class="key" id="key-times"></ul>
+<figcaption>When each level is acquired, three seeds per network (thin lines: seeds 1 and 2). A missing point: never acquired within 2<sup>29</sup> positions.</figcaption></figure>
+<figure><svg id="gain" height="300" role="img" aria-label="Context gain of each level, per network"></svg>
+<figcaption>Context gain b<sub>l</sub>: how much the network's loss drops when its context grows to include block l, relative to the same drop for the reference (1 = all of it), at the end of training. Above 1, the network gains more from the block than the reference does, because it did worse with less context: the tree predicts poorly from 1 or 3 bytes. The shallow ReLU network's level 8 (−2.7) is below the chart.</figcaption></figure>
+</div>
+<h3 style="margin-top:28px">Which hidden layer reads which block</h3>
+<p class="note">For each hidden layer at the last position: the share of its response to a change of the whole window caused by changing one block alone (log scale, 0.1% to 100%). End of training, seed 0. GPT's first block reads almost only the nearest byte, levels 2 and 3 enter at the second; the bilinear transformer reads the far levels mostly in its last block; the deep ReLU network reads levels 1 to 3 in every layer.</p>
+<div class="small" id="reach"></div>
+</div></section>
+
+<section class="band alt" id="scaling"><div class="in">
+<h2 id="scale-h">The tree is the cheapest way to 1.3 bits per byte; GPT is the cheapest below it</h2>
+<p id="scale-p">Up to about 1.5·10¹⁴ FLOPs the tree has the lowest loss of the five: it reaches 1.6 and 1.4 bits per byte with 3.3 and 1.7 times less compute than GPT, the near levels it learns first. Below 1.3, GPT leads: 2 times less compute than the tree to reach 1.2, 10 times less for 1.0. The bilinear transformer passes the tree near 1.05 bits per byte. The tree stays below the deep ReLU network at every compute; the deep network never reaches 1.0, the shallow one never 1.1.</p>
+<div class="seg" id="xs" role="group" aria-label="Horizontal axis"><button aria-pressed="true" data-x="c">Compute</button><button aria-pressed="false" data-x="s">Seconds on one GPU</button></div>
+<div class="two" style="margin-top:12px">
+<figure><svg id="front" height="330" role="img" aria-label="Lowest validation loss reached against compute, per network"></svg>
+<ul class="key" id="key-front"></ul>
+<figcaption>Frontier: the lowest validation loss any size and rate of the network has reached by that compute or time (2<sup>29</sup> positions per run, 4 to 5 sizes, 3 rates). Dotted: the reference transformer, 25 M parameters, after 2<sup>30</sup> positions.</figcaption></figure>
+<figure><div class="seg" id="tg" role="group" aria-label="Target loss"></div>
+<svg id="cost" height="290" style="margin-top:10px" role="img" aria-label="Compute to reach the target loss against parameters"></svg>
+<figcaption>Compute (or time) each size needs to reach the chosen loss, at its best rate, against its parameters. Missing points: never reached.</figcaption></figure>
+</div>
+<div class="scroll" style="margin-top:18px"><table id="tgt"></table></div>
+</div></section>
+
+<section class="band" id="reuse"><div class="in">
+<h2>No network passes the reuse test</h2>
+<p id="reuse-p">Shuffling the words of each story keeps words and spelling but breaks sentences. If a network's lower stages hold reusable pieces (letters into words), freezing them at their trained values and training only the rest on shuffled text should reach the from-scratch loss much sooner; frozen at their random start they should not. The criterion: the trained lower stages reach the from-scratch run's lowest loss in at most half of its positions, and random ones never do. Trained stages beat random ones for every network, but reach the scratch loss late (GPT, bilinear) or never (tree, ReLU). Fine-tuning every weight gets there 4 to 13 times sooner for all of them. Frozen random stages of the ReLU networks stay above 3.9 bits per byte.</p>
+<div class="small" id="tr"></div>
+<ul class="key" id="key-tr"></ul>
+</div></section>
+
+<section class="band alt" id="features"><div class="in">
+<h2>What the tree's block summaries respond to</h2>
+<p>Every block of 2<sup>h</sup> bytes is summarised by one vector before the trunk merges it. Its leading directions, those that move the prediction most, are read off its covariance and the Fisher information of the prediction. Below, the validation text whose block scores highest and lowest on each of the two leading directions (block in bold, 32 bytes before it in grey).</p>
+<div class="seg" id="hs" role="group" aria-label="Block size"></div>
+<div class="spans" id="spans"></div>
+</div></section>
+
+<section class="band" id="writing"><div class="in">
+<h2>What each network writes</h2>
+<p>From the prompt in bold, sampling each byte from the network's prediction (temperature 1), at the end of training, acquisition size, seed 0.</p>
+<div class="seg" id="ws" role="group" aria-label="Network"></div>
+<div id="samples"></div>
+</div></section>
+
+<section class="band alt" id="bilinear"><div class="in">
+<h2>The fully multilinear transformer diverges</h2>
+<p id="bilin-p">Without any normalisation, the bilinear transformer is a polynomial in its inputs whose degree multiplies with depth, and its scale compounds from layer to layer. In the pilots 42 such runs, with smaller embeddings, scaled attention, weight decay, weights of fixed norm or constant per-layer scales, diverged at rates from 10⁻⁴ up. At smaller rates it learns steadily and then diverges too. The compared bilinear transformer therefore normalises its block inputs, queries and keys, as in Riggs' tensor transformer, and is not multilinear.</p>
+<div class="scroll"><table id="free"></table></div>
+</div></section>
+
+<section class="band" id="verdict"><div class="in">
+<h2>Criteria fixed before the runs</h2>
+<div class="scroll"><table id="crit"></table></div>
+<p class="note" style="margin-top:10px">The tree meets R, O and L, and fails T; GPT fails O and T. R: levels 1 to 5 acquired (2 of 3 seeds). O: the acquired levels arrive nearest first, in every seed. T: the reuse test above, from both trained sources. Hierarchical feature learning: R, O and T. L (the tree only): its frontier reaches 1.0 bit per byte and lies below the deep ReLU network's at every compute from 10<sup>15</sup>.</p>
+</div></section>
+
+<section class="band alt" id="method"><div class="in">
+<h2>How it was measured</h2>
+<div class="two">
+<div>
+<h3>Data and training</h3>
+<ul class="plain">
+<li>TinyStories V2: stories as bytes (72 symbols, an end-of-story mark), chunks of 256 bytes, each chunk read once (online), in an order fixed by the seed; every position of a chunk is trained, with up to 255 bytes before it.</li>
+<li>Adam (0.9, 0.95), gradients clipped at 1, 200 warm-up steps, constant rate, batch 32 chunks (8160 predictions), 2<sup>29</sup> positions; rates 3·10<sup>−4</sup>, 10<sup>−3</sup>, 3·10<sup>−3</sup> (bilinear transformer 10<sup>−3</sup> to 10<sup>−2</sup>).</li>
+<li>Compute: floating-point operations of one training step, counted by the compiler, times the steps. Time: seconds of training on one RTX 4090, without evaluation.</li>
+</ul>
+</div>
+<div>
+<h3>Networks</h3>
+<ul class="plain" id="nets"></ul>
+</div>
+</div>
+<div class="two" style="margin-top:20px">
+<div>
+<h3>Levels and the reference</h3>
+<p>p<sub>l</sub>: the best prediction from the last 2<sup>l</sup>−1 bytes, estimated by a reference GPT (8 blocks of width 512, 25 M parameters, 2<sup>30</sup> positions) trained on stories cut at random places so it predicts well from any shorter context. D<sub>l</sub> = p<sub>l</sub> − p<sub>l−1</sub> is what block l adds. a<sub>l</sub> = E[(q − p<sub>0</sub>)·D<sub>l</sub>] / E|D<sub>l</sub>|², on 4096 test windows.</p>
+<p id="ref-p"></p>
+</div>
+<div>
+<h3>Files</h3>
+<p>Protocol (written before the runs): PROTOCOL_TINYSTORIES.md. Report: report/tinystories/README.md. Code: src/hfl/lm.py, src/hfl/lm_train.py, experiments/lm_waves.py, experiments/lm_analyse.py; branch claude/determined-thompson-peqczu of the hierarchical_feature_learning repository.</p>
+</div>
+</div>
+</div></section>
+<div id="tip"></div>
+<script src="data.js"></script>
+<script src="page.js"></script>
+</body>
+</html>
