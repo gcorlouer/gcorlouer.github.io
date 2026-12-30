@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trees fitted to TinyStories</title>
+<meta name="claude:search" content="Main results of a study that fits probabilistic models with known latent structure to the TinyStories text and asks whether they are good synthetic models of language: the random hierarchy model with fitted rules, other trees, a free-shape grammar and hidden Markov chains, set against n-grams and a transformer. Interactive charts show the loss of every model, where the gap to real text is, how a tree acquires its levels during its fit, and what a transformer learns from each model's samples. A long explainer page with tables, in light and dark themes.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&amp;family=Source+Sans+3:wght@400;600;700&amp;display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!--
+  How to edit this page.
+  * Text sits between "PROSE <id>" and "/PROSE" comments. Replace anything inside; page.js never touches it.
+  * In a caption, the paragraph with class "finding" states the result; the others say how to read the chart.
+    Notes with class "read" define terms and say how to read a chart.
+  * Never type a number that comes from the data. Write
+        <span data-value="best.chain.ce" data-format="2"></span>
+    and page.js fills it from data.json. The path is a path in data.json (a model: models.tree-K256-s0.ce).
+    data-minus="other.path" subtracts a second value, data-over="other.path" divides by it, data-abs drops the sign.
+    data-reach="learners.ln-real" gives the step at which that learner first has the value as its loss on real text.
+    data-else="other.path" is read while the first path holds no value; data-max="other.path" takes the larger of the two.
+    data-format: a number of decimals (default 2), int, params, percent, steps, about (a step, to the nearest 5 from 100 on), text.
+    On any element, data-show="path" hides it until data.json holds a value at the path, and data-hide="path" hides it
+    from then on. These carry the results that arrive late: a sentence is right before and after.
+    A step of a path inside a list is a position (profiles.real.G.5), "last" (fits.tree-K256-s0.val.last) or the name
+    of an entry with every character other than a letter, a digit, _ or - replaced by "-": a comparison is named
+    "A vs B" (comparisons.tree-K-64-vs-chain-K-64.diff.value), a row of a prediction by its first cell.
+    A path that finds nothing shows "n/a".
+  * Numbers typed as plain text: those that data.json does not hold (they are in report/language/summary.json),
+    settings of the protocol, and names of models.
+  * In the last figure of the learner test, page.js fills the elements with ids "staged-..." for the selected source,
+    and in the section on the training of the trees the elements with ids "fit-..." for the selected fit.
+  * The title of the page is the <title> above; the heading copies it.
+-->
+<p class="testdata" id="test-banner" hidden>Test data. The numbers on this page come from the <span data-value="about.wave" data-format="text"></span> wave, not from the main runs.</p>
+
+<div class="page">
+<header>
+  <h1 id="page-title">Trees fitted to TinyStories</h1>
+  <!-- PROSE txt-question -->
+  <div class="prose" id="txt-question">
+    <p class="lead">This study asks whether a random hierarchy model with rules fitted to real text is a good synthetic model of language: one with known ground truth, on which to develop a theory of training dynamics.</p>
+    <p class="lead"><strong>The answer: only for the local statistics of the text.</strong> Of the models with known latent variables fitted to TinyStories, the best is as close to real text as the reference transformer T is when T sees only the last <span data-value="best.chain.n_ctx.value" data-format="0"></span> to <span data-value="best.lexicalised.n_ctx.value" data-format="0"></span> tokens.</p>
+    <ul>
+      <li><b>Closeness.</b> Loss on real text, in nats per token: <span data-value="best.chain.ce" data-format="2"></span> for a hidden Markov chain with <span data-value="best.chain.size" data-format="int"></span> states, level with the trigram (<span data-value="models.ngram:3.ce" data-format="2"></span>); <span data-value="models.ref.ce" data-format="2"></span> for T. The exploratory lexicalised chain† reaches <span data-value="best.lexicalised.ce" data-format="2"></span>.</li>
+      <li><b>The tree.</b> The fitted tree stays above the bigram (<span data-value="models.ngram:2.ce" data-format="2"></span>) at every size that could be fitted: <span data-value="best.tree.ce" data-format="2"></span> with <span data-value="best.tree.size" data-format="int"></span> symbols. With factored rules it reaches <span data-value="models.ftree-K1024-s0.ce" data-format="2"></span> with 1,024 symbols and <span data-value="models.ftree-K4096R4096-s0.ce" data-format="2"></span> with 4,096. It loses to the chain at equal K, at equal parameters and at equal cost, and its deficit sits at the fixed boundaries of its blocks. The best hierarchical model is the grammar of free shape: a <span data-hide="models.pcfg-N1024-s0.ce">validation </span>loss of <span data-value="models.pcfg-N1024-s0.ce" data-else="fits.pcfg-N1024-s0.val.last" data-format="2"></span> with 1,024 nonterminals.</li>
+      <li><b>The gap.</b> It is in long context. Real text shares about <span data-value="about.I" data-format="0"></span> nats between the two halves of a window of <span data-value="about.d" data-format="int"></span> tokens; the samples of a fitted chain, fixed tree or grammar share at most <span data-value="best.chain.I_own" data-max="models.pcfg-N1024-s0.I_own" data-format="0"></span>.</li>
+      <li><b>Training.</b> A small transformer trained on the samples of a fitted model learns the use of the previous token and little beyond it. On real text it ends at a loss that the same transformer trained on real text passes within its first 500 of 30,000 steps. Against the exact predictors of a tree it passes two stages in turn, no context and one token of context, and does not separate the higher levels.<span data-show="learners.ln-ref.final_real"> The control passes: trained on samples of T, it acquires all six context bands and ends <span data-value="learners.ln-ref.final_real" data-minus="learners.ln-real.final_real" data-format="2"></span> above the learner trained on real text.</span></li>
+      <li><b>Which model.</b> The factored tree where the fixed tree of the random hierarchy model is required, the grammar where a latent tree of free shape is acceptable, the chain where no hierarchy is needed. <a href="#s-use">The reasons and the limitations</a> are in the last section.</li>
+    </ul>
+  </div>
+  <!-- /PROSE -->
+  <div id="headline" class="headline"></div>
+  <div class="chart" id="ch-ruler"></div>
+  <p class="read" id="read-dagger">† Exploratory models: the lexicalised chain and the lexicalised factored tree were added by Amendment B of the protocol, after the validation losses of the main fits were known. They are reported apart from the verdicts on the planned predictions.</p>
+</header>
+
+<nav class="rail" aria-label="Sections">
+  <ol>
+    <li><a href="#s-models">The models</a></li>
+    <li><a href="#s-ladder">How close to real text</a></li>
+    <li><a href="#s-symbols">Number of symbols</a></li>
+    <li><a href="#s-samples">Samples</a></li>
+    <li><a href="#s-gap">Where the gap is</a></li>
+    <li><a href="#s-training">Training of the trees</a></li>
+    <li><a href="#s-learners">The learner test</a></li>
+    <li><a href="#s-verdicts">Verdicts</a></li>
+    <li><a href="#s-use">Which model to use</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<section id="s-models">
+  <h2>The models</h2>
+  <!-- PROSE txt-models -->
+  <div class="prose" id="txt-models">
+    <p>Each model is fitted by maximum likelihood to windows of <span data-value="about.d" data-format="int"></span> consecutive word tokens of TinyStories (lower case, vocabulary of <span data-value="about.vocabulary" data-format="int"></span> words). Each gives a window an exact probability, can be sampled exactly, and has latent variables whose law is known.</p>
+    <p>The models differ in the latent variables that link the tokens. The drawings show the same eight tokens under five structures. K is the number of values one latent variable can take.</p>
+  </div>
+  <!-- /PROSE -->
+  <div class="schematics">
+    <figure>
+      <h3><i class="mk" data-family="hmm"></i>Chain</h3>
+      <div class="chart" id="sc-chain"></div>
+      <!-- PROSE txt-chain -->
+      <figcaption id="txt-chain">A hidden Markov model. One hidden state with K values per token; each state depends on the state before it and emits its token.</figcaption>
+      <!-- /PROSE -->
+    </figure>
+    <figure>
+      <h3><i class="mk" data-family="tree"></i>Tree</h3>
+      <div class="chart" id="sc-tree"></div>
+      <!-- PROSE txt-tree -->
+      <figcaption id="txt-tree">The random hierarchy model with soft rules. A fixed binary tree over the window, one symbol with K values per node. A symbol at height h draws its two children from the rule tensor R<sub>h</sub>, one tensor per height; a symbol at the bottom emits a token. The rules are probabilities fitted to the text.</figcaption>
+      <!-- /PROSE -->
+    </figure>
+    <figure>
+      <h3><i class="mk" data-family="shifted"></i>Shifted tree</h3>
+      <div class="chart" id="sc-shifted"></div>
+      <label class="slide" for="shift-offset">Offset of the window <input type="range" id="shift-offset" min="0" max="3" step="1" value="1"></label>
+      <!-- PROSE txt-shifted -->
+      <figcaption id="txt-shifted">A tree over twice as many tokens, seen through the window at a uniformly random offset (the slider). The block boundaries no longer sit at fixed positions of the window. Latent variables: the offset and the symbols.</figcaption>
+      <!-- /PROSE -->
+    </figure>
+    <figure>
+      <h3><i class="mk" data-family="pcfg"></i>Free-shape grammar</h3>
+      <div class="chart" id="sc-grammar"></div>
+      <!-- PROSE txt-grammar -->
+      <figcaption id="txt-grammar">A binary probabilistic context-free grammar with N nonterminals. The shape of the tree is itself latent and is summed over exactly, at a cost cubic in the length of the window. Latent variables: the parse tree and the symbol of every node.</figcaption>
+      <!-- /PROSE -->
+    </figure>
+    <figure>
+      <h3><i class="mk" data-family="lhmm"></i>Lexicalised chain<span aria-hidden="true">&#8201;&#8224;</span></h3>
+      <div class="chart" id="sc-lex"></div>
+      <!-- PROSE txt-lexicalised -->
+      <figcaption id="txt-lexicalised">The chain, or the factored tree, with one change: a token is drawn given its hidden symbol and the token before it (the arrows), through a table of bigram logits fitted with the rest. The latent variables and their law are unchanged. With K = 1 the model is a fitted bigram.</figcaption>
+      <!-- /PROSE -->
+    </figure>
+    <figure>
+      <h3>&#8224;&#8201;Exploratory models</h3>
+      <p class="read" id="read-exploratory">A dagger marks an exploratory model in every chart and table. These are the lexicalised chain and the lexicalised factored tree. They were not in the plan: Amendment B of the protocol added them while the main runs were in progress, after the validation losses of the main fits were known. They are judged by the same four criteria and reported apart from the verdicts on the planned predictions. Their block losses, last-token losses and exact two-token information have no closed form, so they are absent from those charts; their two-token information is estimated from samples, with a 95% interval.</p>
+    </figure>
+  </div>
+  <!-- PROSE txt-variants -->
+  <div class="prose" id="txt-variants">
+    <p>Other models on this page:</p>
+    <ul>
+      <li><b>Factored tree.</b> Each rule tensor is a mixture of r product rules, R[z, a, b] = Σ<sub>r</sub> U[z, r] A[r, a] B[r, b]. With r = 4 K the cost of a rule tensor falls from K³ to K r, which allows K up to 4,096; the fit at K = 4,096 has r = K.</li>
+      <li><b>Hardened tree.</b> The fitted tree made unambiguous: each pair of symbols keeps its most probable parent and each token its most probable symbol, so every window has one parse. The probabilities are refitted by counting.</li>
+      <li><b>Pruned tree.</b> The hardened tree with only the m most probable rules per symbol, with their probabilities or with equal probabilities. This is the random hierarchy model in its literal form, with hard rules.</li>
+      <li><b>Born tree.</b> A tree tensor network with real tensors of bond dimension D. A window x has probability ψ(x)² / Z. Its ground truth is a set of ordered features of every block, without sampled symbols.</li>
+      <li><b>Permuted tree.</b> The tree K=64 fitted to the tokens read in a fixed random order: a control of whether the tree uses the order of the text.</li>
+      <li><b>References without latent variables.</b> Kneser-Ney n-grams of order 1 to 5, and the transformer T (8 layers, width 512, 27.3 million parameters) trained on the same stories. T stands in for the real distribution.</li>
+    </ul>
+  </div>
+  <!-- /PROSE -->
+</section>
+
+<section id="s-ladder">
+  <h2>How close to real text</h2>
+  <div class="two">
+    <!-- PROSE txt-ladder -->
+    <div class="prose" id="txt-ladder">
+      <p>No model with known latent variables comes close to the transformer T (<span data-value="models.ref.ce" data-format="2"></span> nats per token).</p>
+      <p>The closest planned model is the chain K=4096: <span data-value="models.hmm-K4096-s0.ce" data-format="2"></span> nats per token, <span data-value="models.hmm-K4096-s0.gap" data-format="2"></span> above T. It is level with the trigram (<span data-value="models.ngram:3.ce" data-format="2"></span>): it is <span data-value="models.ngram:3.ce" data-minus="models.hmm-K4096-s0.ce" data-format="3"></span> below it, and the same chain fitted from another initial scale is at <span data-value="models.hmm-K4096-s0-init1.ce" data-format="2"></span>, above it. T has the loss of this chain when it sees only the last <span data-value="models.hmm-K4096-s0.n_ctx.value" data-format="1"></span> tokens.</p>
+      <p>The full tree stays above the bigram (<span data-value="models.ngram:2.ce" data-format="2"></span>) at every size: <span data-value="models.tree-K128-s0.ce" data-format="2"></span> at K = 128 and <span data-value="models.tree-K256-s0.ce" data-format="2"></span> at K = 256, the largest that could be fitted. The factored tree passes the bigram by <span data-value="models.ngram:2.ce" data-minus="models.ftree-K1024-s0.ce" data-format="2"></span> at K = 1,024 (<span data-value="models.ftree-K1024-s0.ce" data-format="2"></span>) and by <span data-value="models.ngram:2.ce" data-minus="models.ftree-K4096R4096-s0.ce" data-format="2"></span> at K = 4,096 (<span data-value="models.ftree-K4096R4096-s0.ce" data-format="2"></span>), where its rank no longer grows with K.</p>
+      <p>The best hierarchical model is the grammar of free shape. At equal number of parameters it is <span data-value="comparisons.grammar-N-64-vs-tree-at-282-7k--interp--.diff.value" data-abs data-format="2"></span> and <span data-value="comparisons.grammar-N-256-vs-tree-at-1-4M--interp--.diff.value" data-abs data-format="2"></span> below the fixed tree (N = 64 and 256). It reaches the bigram with 256 nonterminals (<span data-value="models.pcfg-N256-s0.ce" data-format="2"></span>), and its <span data-hide="models.pcfg-N1024-s0.ce">validation </span>loss with 1,024 nonterminals is <span data-value="models.pcfg-N1024-s0.ce" data-else="fits.pcfg-N1024-s0.val.last" data-format="2"></span>.</p>
+      <p>With hard rules the model does not cover real text. Making the rules of the tree unambiguous costs <span data-value="comparisons.hardened-tree-K-32-vs-tree-K-32.diff.value" data-format="2"></span> nats per token at K = 32 and <span data-value="comparisons.hardened-tree-K-64-vs-tree-K-64.diff.value" data-format="2"></span> at K = 64<span data-show="models.tree-K256-s0-hard.ce">, and <span data-value="models.tree-K256-s0-hard.ce" data-minus="models.tree-K256-s0.ce" data-format="2"></span> at K = 256</span>. The pruned trees give probability zero to <span data-value="models.tree-K64-s0-hard-prune48.frac_zero" data-format="percent"></span> of real windows with m = 48 rules per symbol and to <span data-value="models.tree-K64-s0-hard-prune16.frac_zero" data-format="percent"></span> with m = 16: their loss on real text is infinite.</p>
+      <p>The exploratory lexicalised chain† K=4096 is the closest: <span data-value="models.lhmm-K4096-s0.ce" data-format="2"></span>, between the trigram and the 4-gram (<span data-value="models.ngram:4.ce" data-format="2"></span>). T has that loss with <span data-value="models.lhmm-K4096-s0.n_ctx.value" data-format="1"></span> tokens of context. The lexicalised factored tree† K=1024 reaches <span data-value="models.lftree-K1024-s0.ce" data-format="2"></span>.</p>
+      <p>The reverse gap orders the models almost as the loss does. The exception is the Born tree, which is closer to text by its samples than by its loss. The Born tree D=32 has a higher loss than the tree K=128 (<span data-value="models.born-D32-s0.ce" data-format="2"></span> against <span data-value="models.tree-K128-s0.ce" data-format="2"></span>) and a lower reverse gap (<span data-value="models.born-D32-s0.R" data-format="2"></span> against <span data-value="models.tree-K128-s0.R" data-format="2"></span>).</p>
+    </div>
+    <!-- /PROSE -->
+    <p class="read" id="read-ladder">Loss: the mean of −log q per token over <span data-value="about.test_windows" data-format="int"></span> test windows, in nats per token. Forward gap: the loss minus the loss of T. Reverse gap: the loss of T on the model’s samples minus the model’s own entropy; it shows how far the samples are from text, which the loss cannot. Lower is better for all three. In the chart, one row per model, sorted: the line runs from T to the mark at the model’s value, which is printed on the right. The buttons choose the measure. Vertical lines mark T and the n-grams of order 1 to 5. The second scale under the loss is the effective context: the number n of previous tokens with which T has the same loss as the model.</p>
+  </div>
+  <figure>
+    <h3>All models, the closest to real text first</h3>
+    <div class="controls" role="group" aria-label="Measure of the chart" id="ladder-measure"></div>
+    <div class="chart" id="ch-ladder"></div>
+  </figure>
+</section>
+
+<section id="s-symbols">
+  <h2>Number of symbols</h2>
+  <div class="two">
+    <!-- PROSE txt-symbols -->
+    <div class="prose" id="txt-symbols">
+      <p>More symbols lower the loss, each fourfold increase by less than the one before. The information that the samples of a model carry across the middle of the window stays a fraction of that of real text.</p>
+      <p>K is the number of values one latent variable can take: the states of the chain, the symbols of a tree node. For the grammar the charts use its number N of nonterminals, for the Born tree its bond dimension D.</p>
+    </div>
+    <!-- /PROSE -->
+    <p class="read" id="read-symbols">One line per family, through the best fit at each size; other fits are faint marks. Dashed lines with marks are the exploratory lexicalised models†. The horizontal axis is logarithmic.</p>
+  </div>
+  <div class="pair">
+    <figure>
+      <h3>Loss against the number of symbols: each fourfold increase gains less</h3><div class="chart" id="ch-size"></div>
+      <!-- PROSE txt-size -->
+      <figcaption id="txt-size">
+        <p>Loss on real text, in nats per token, against K. Horizontal lines: the n-grams (dashed) and T.</p>
+        <p class="finding">From K = 16 to K = 4,096, each fourfold increase of K lowers the loss of the chain by <span data-value="models.hmm-K16-s0.ce" data-minus="models.hmm-K64-s0.ce" data-format="2"></span>, <span data-value="models.hmm-K64-s0.ce" data-minus="models.hmm-K256-s0.ce" data-format="2"></span>, <span data-value="models.hmm-K256-s0.ce" data-minus="models.hmm-K1024-s0.ce" data-format="2"></span> and <span data-value="models.hmm-K1024-s0.ce" data-minus="models.hmm-K4096-s0.ce" data-format="2"></span> nats per token. For the factored tree the steps from K = 64 are <span data-value="models.ftree-K64-s0.ce" data-minus="models.ftree-K256-s0.ce" data-format="2"></span>, <span data-value="models.ftree-K256-s0.ce" data-minus="models.ftree-K1024-s0.ce" data-format="2"></span> and then <span data-value="models.ftree-K1024-s0.ce" data-minus="models.ftree-K4096R4096-s0.ce" data-format="2"></span>, the last with a rank r that no longer grows with K: the curve is flattening.</p>
+        <p class="finding">At equal K the tree is above the chain: by <span data-value="comparisons.tree-K-16-vs-chain-K-16.diff.value" data-format="2"></span> to <span data-value="comparisons.tree-K-256-vs-chain-K-256.diff.value" data-format="2"></span> for the full tree (K = 16 to 256), by <span data-value="comparisons.factored-tree-K-64-vs-chain-K-64.diff.value" data-format="2"></span> to <span data-value="comparisons.factored-tree-K-4096--r-4096-vs-chain-K-4096.diff.value" data-format="2"></span> for the factored tree (K = 64 to 4,096).</p>
+      </figcaption>
+      <!-- /PROSE -->
+    </figure>
+    <figure>
+      <h3>Information across the middle of the window: a fraction of that of real text</h3><div class="chart" id="ch-info"></div>
+      <!-- PROSE txt-info -->
+      <figcaption id="txt-info">
+        <p>Mutual information between the two halves of a window, in nats, in each model’s own samples. Dashed line: log K, the most that one discrete variable can carry. Grey line: real text, estimated with T.</p>
+        <p class="finding">Real text carries about <span data-value="about.I" data-format="1"></span> nats across the middle of the window. The samples of the chain K=4096 carry <span data-value="models.hmm-K4096-s0.I_own" data-format="2"></span>, of the <span data-value="models.hmm-K4096-s0.log_bond" data-format="1"></span> nats that its bound allows. Those of the grammar N=256 carry <span data-value="models.pcfg-N256-s0.I_own" data-format="2"></span><span data-show="models.pcfg-N1024-s0.I_own"> and those of the grammar N=1024 <span data-value="models.pcfg-N1024-s0.I_own" data-format="2"></span></span>, those of the factored tree K=4096 <span data-value="models.ftree-K4096R4096-s0.I_own" data-format="2"></span> of <span data-value="models.ftree-K4096R4096-s0.log_bond" data-format="1"></span>, those of the tree K=256 <span data-value="models.tree-K256-s0.I_own" data-format="2"></span> of <span data-value="models.tree-K256-s0.log_bond" data-format="1"></span>, those of the hardened tree K=64 <span data-value="models.tree-K64-s0-hard.I_own" data-format="3"></span> of <span data-value="models.tree-K64-s0-hard.log_bond" data-format="1"></span>.</p>
+        <p class="finding">The models are limited twice: by what one discrete variable can carry across a cut, and by fits that leave the upper levels of the tree almost unused (see the gains by level below).</p>
+        <p class="finding">The shifted trees are a separate case. Their samples carry <span data-value="models.shifted-K64-s0.I_own" data-format="2"></span> nats (K = 64) and <span data-value="models.fshifted-K256-s0.I_own" data-format="2"></span> (factored, K = 256), and most of this is the offset of the window, which the two halves share: up to log 64 = 4.16 nats. On real text, coupling the two halves gains the shifted factored tree <span data-value="profiles.models.fshifted-K256-s0.G.5" data-format="3"></span> nats per token, and the shifted tree K=64 loses <span data-value="profiles.models.shifted-K64-s0.G.5" data-abs data-format="3"></span>.</p>
+      </figcaption>
+      <!-- /PROSE -->
+    </figure>
+  </div>
+</section>
+
+<section id="s-samples">
+  <h2>Samples</h2>
+  <!-- PROSE txt-samples -->
+  <div class="prose" id="txt-samples">
+    <p>Windows of real text beside windows drawn from a model. None was chosen by hand: these are the first windows drawn. Choose a model in the list.</p>
+    <p>The reverse gap puts a number on what the samples show: the loss of T on the samples minus the model’s own entropy, in nats per token. It is <span data-value="models.lhmm-K4096-s0.R" data-format="2"></span> for the lexicalised chain† K=4096, <span data-value="models.hmm-K4096-s0.R" data-format="2"></span> for the chain K=4096, <span data-value="models.ngram:3.R" data-format="2"></span> for the trigram, <span data-value="models.ftree-K1024-s0.R" data-format="2"></span> for the factored tree K=1024 and <span data-value="models.tree-K64-s0-hard.R" data-format="2"></span> for the hardened tree K=64. For the pruned trees it is <span data-value="models.tree-K64-s0-hard-prune48.R" data-format="2"></span> to <span data-value="models.tree-K64-s0-hard-prune16u.R" data-format="2"></span>: as far from text as samples of the unigram (<span data-value="models.ngram:1.R" data-format="2"></span>).</p>
+    <p>T is a valid judge only if it finds samples of the 5-gram closer to text than those of the bigram, and those closer than samples of the unigram. It does: <span data-value="models.ngram:5.R" data-format="2"></span>, <span data-value="models.ngram:2.R" data-format="2"></span> and <span data-value="models.ngram:1.R" data-format="2"></span>.</p>
+  </div>
+  <!-- /PROSE -->
+  <div class="controls">
+    <label for="sample-select">Model</label> <select id="sample-select"></select>
+    <button type="button" id="sample-next">Next three windows</button>
+  </div>
+  <div class="texts">
+    <div><h3 id="sample-real-title">Real text</h3><div id="sample-real" class="windows"></div>
+      <p class="read" id="sample-real-note" hidden>In these real windows the marks for unknown words are approximate: their vocabulary was counted on the validation file, that of the models on the training file.</p></div>
+    <div><h3 id="sample-model-title"></h3><div id="sample-model" class="windows" aria-live="polite"></div></div>
+  </div>
+</section>
+
+<section id="s-gap">
+  <h2>Where the gap is</h2>
+  <div class="two">
+    <!-- PROSE txt-gap -->
+    <div class="prose" id="txt-gap">
+      <p>The gap to real text is a gap in long context. The fixed trees lose more at their block boundaries.</p>
+      <p>Four charts show this. The selection of models below applies to all four; the thick grey line is real text.</p>
+    </div>
+    <!-- /PROSE -->
+    <p class="read" id="read-gap">Real text is measured with the transformer T, except the information between two tokens, which is counted on the training text. The mark of a line gives its family; solid, dashed and dotted lines separate the models of one family.</p>
+  </div>
+  <div id="gap-picker" class="picker"></div>
+  <div class="pair">
+    <figure>
+      <h3>Loss by position: the fixed trees lose where a block opens</h3><div class="chart" id="ch-position"></div>
+      <!-- PROSE txt-position -->
+      <figcaption id="txt-position">
+        <p>Loss on the token at each position of the window, given all tokens before it, in nats per token.</p>
+        <p class="finding">Real text keeps gaining from context: the loss of T goes from <span data-value="profiles.real.c.1" data-format="2"></span> with one previous token to <span data-value="profiles.real.c.63" data-format="2"></span> at the last position. No fitted model keeps gaining after the first few tokens.</p>
+        <p class="finding">The fixed trees add a sawtooth. At the positions that open a block of 2, 4, 8, 16 and 32 tokens, the tree K=64 is <span data-value="predictions.1.groups.0.rows.tree-K-64---chain-K-64--by-opening-height-j---0--6.1.1" data-format="2"></span>, <span data-value="predictions.1.groups.0.rows.tree-K-64---chain-K-64--by-opening-height-j---0--6.1.2" data-format="2"></span>, <span data-value="predictions.1.groups.0.rows.tree-K-64---chain-K-64--by-opening-height-j---0--6.1.3" data-format="2"></span>, <span data-value="predictions.1.groups.0.rows.tree-K-64---chain-K-64--by-opening-height-j---0--6.1.4" data-format="2"></span> and <span data-value="predictions.1.groups.0.rows.tree-K-64---chain-K-64--by-opening-height-j---0--6.1.5" data-format="2"></span> above the chain K=64. At the positions that open no block it is <span data-value="predictions.1.groups.0.rows.tree-K-64---chain-K-64--by-opening-height-j---0--6.1.0" data-abs data-format="2"></span> below. Across a boundary the tree links the two sides only through their common ancestor, which sits higher the larger the block.</p>
+        <p class="finding">Per position the excess grows with the block. Over the window, two thirds of the deficit of the tree K=64 and half of that of the tree K=256 come from the boundaries of blocks of 2 and 4 tokens, which are the most numerous. For the factored tree K=1024 the excess over the chain K=1024 reaches 2.02. The shifted trees and the grammars N=64 and N=256 show no sawtooth.</p>
+        <p class="finding">Mean loss over the second half of the window: T <span data-value="models.ref.lc" data-format="2"></span>, 5-gram <span data-value="models.ngram:5.lc" data-format="2"></span>, lexicalised chain† K=4096 <span data-value="models.lhmm-K4096-s0.lc" data-format="2"></span>, chain K=4096 <span data-value="models.hmm-K4096-s0.lc" data-format="2"></span>, factored tree K=1024 <span data-value="models.ftree-K1024-s0.lc" data-format="2"></span>.</p>
+      </figcaption>
+      <!-- /PROSE -->
+    </figure>
+    <figure>
+      <h3>Gain by level: the models capture little of the upper levels</h3><div class="chart" id="ch-gain"></div>
+      <!-- PROSE txt-gain -->
+      <figcaption id="txt-gain">
+        <p>Level l couples the two halves of each block of 2<sup>l</sup> tokens. For a model, the gain of level l is the drop of its loss on real text when it models blocks of 2<sup>l</sup> tokens instead of blocks half as long. For real text it is the information that the two halves share, per token, estimated with T.</p>
+        <p class="finding">In real text the six levels carry <span data-value="profiles.real.G.0" data-format="2"></span>, <span data-value="profiles.real.G.1" data-format="2"></span>, <span data-value="profiles.real.G.2" data-format="2"></span>, <span data-value="profiles.real.G.3" data-format="2"></span>, <span data-value="profiles.real.G.4" data-format="2"></span> and <span data-value="profiles.real.G.5" data-format="2"></span> nats per token, from blocks of 2 tokens to the whole window.</p>
+        <p class="finding">The factored tree K=1024 gains <span data-value="profiles.models.ftree-K1024-s0.G.0" data-format="2"></span>, <span data-value="profiles.models.ftree-K1024-s0.G.1" data-format="2"></span>, <span data-value="profiles.models.ftree-K1024-s0.G.2" data-format="2"></span>, <span data-value="profiles.models.ftree-K1024-s0.G.3" data-format="2"></span>, <span data-value="profiles.models.ftree-K1024-s0.G.4" data-format="2"></span> and <span data-value="profiles.models.ftree-K1024-s0.G.5" data-format="2"></span> nats per token at the six levels: nearly all of level 1, and less than the bigram at levels 4 to 6 (<span data-value="profiles.models.ngram:2.G.3" data-format="2"></span>, <span data-value="profiles.models.ngram:2.G.4" data-format="2"></span> and <span data-value="profiles.models.ngram:2.G.5" data-format="2"></span>).</p>
+        <p class="finding">The chain K=4096 gains more than this tree at every level: <span data-value="profiles.models.hmm-K4096-s0.G.0" data-format="2"></span>, <span data-value="profiles.models.hmm-K4096-s0.G.1" data-format="2"></span>, <span data-value="profiles.models.hmm-K4096-s0.G.2" data-format="2"></span>, <span data-value="profiles.models.hmm-K4096-s0.G.3" data-format="2"></span>, <span data-value="profiles.models.hmm-K4096-s0.G.4" data-format="2"></span> and <span data-value="profiles.models.hmm-K4096-s0.G.5" data-format="2"></span>. The factored tree K=4096, the best fixed tree, gains <span data-value="profiles.models.ftree-K4096R4096-s0.G.0" data-format="2"></span>, <span data-value="profiles.models.ftree-K4096R4096-s0.G.1" data-format="2"></span>, <span data-value="profiles.models.ftree-K4096R4096-s0.G.2" data-format="2"></span>, <span data-value="profiles.models.ftree-K4096R4096-s0.G.3" data-format="2"></span>, <span data-value="profiles.models.ftree-K4096R4096-s0.G.4" data-format="2"></span> and <span data-value="profiles.models.ftree-K4096R4096-s0.G.5" data-format="2"></span>: as much as the chain at level 1, less at levels 2 to 6.</p>
+        <p class="finding">The grammar N=256 gains less than the factored trees at the two lowest levels (<span data-value="profiles.models.pcfg-N256-s0.G.0" data-format="2"></span> and <span data-value="profiles.models.pcfg-N256-s0.G.1" data-format="2"></span>) and more at the three upper levels (<span data-value="profiles.models.pcfg-N256-s0.G.3" data-format="2"></span>, <span data-value="profiles.models.pcfg-N256-s0.G.4" data-format="2"></span> and <span data-value="profiles.models.pcfg-N256-s0.G.5" data-format="2"></span>).</p>
+      </figcaption>
+      <!-- /PROSE -->
+    </figure>
+    <figure>
+      <h3>Loss on the last token: beyond 3 tokens, context helps the models little</h3><div class="chart" id="ch-last"></div>
+      <!-- PROSE txt-last -->
+      <figcaption id="txt-last">
+        <p>Loss on the last token of the window when only the 0, 1, 3, 7, 15, 31 or 63 tokens before it are given, in nats per token.</p>
+        <p class="finding">From 3 to 63 tokens of context the loss of T falls by <span data-value="profiles.real.last.2" data-minus="profiles.real.last.6" data-format="2"></span> nats per token, from <span data-value="profiles.real.last.2" data-format="2"></span> to <span data-value="profiles.real.last.6" data-format="2"></span>. The loss of the chain K=4096 falls by <span data-value="profiles.models.hmm-K4096-s0.last.2" data-minus="profiles.models.hmm-K4096-s0.last.6" data-format="2"></span>, that of the factored tree K=1024 by <span data-value="profiles.models.ftree-K1024-s0.last.2" data-minus="profiles.models.ftree-K1024-s0.last.6" data-format="2"></span>, that of the 5-gram by <span data-value="profiles.models.ngram:5.last.2" data-minus="profiles.models.ngram:5.last.6" data-format="2"></span>.</p>
+      </figcaption>
+      <!-- /PROSE -->
+    </figure>
+    <figure>
+      <h3>Information between two tokens: a slow decay in real text, a fast one in the models</h3><div class="chart" id="ch-mi"></div>
+      <!-- PROSE txt-mi -->
+      <figcaption id="txt-mi">
+        <p>Mutual information between two tokens against their distance, pooled over the positions of the pair, in nats. Both axes are logarithmic. The values are exact for the models, except for the n-grams and the lexicalised models†: these are estimated from samples, and their values within the noise (a few thousandths of a nat) are left out.</p>
+        <p class="finding">In real text the information falls slowly, roughly as a power law: from <span data-value="profiles.real.mi.0" data-format="2"></span> nats at distance 1 to <span data-value="profiles.real.mi.11" data-format="3"></span> at distance 63. In the chain it falls exponentially: for the chain K=4096 it is below 10<sup>−5</sup> nats from distance 32 on.</p>
+        <p class="finding">The trees keep a long-range tail of the right shape, but too weak. At distance 63 the factored tree K=1024 has <span data-value="profiles.models.ftree-K1024-s0.mi.11" data-format="4"></span> nats and the tree K=128 has <span data-value="profiles.models.tree-K128-s0.mi.11" data-format="5"></span>: <span data-value="profiles.real.mi.11" data-over="profiles.models.ftree-K1024-s0.mi.11" data-format="0"></span> and <span data-value="profiles.real.mi.11" data-over="profiles.models.tree-K128-s0.mi.11" data-format="0"></span> times less than real text.</p>
+      </figcaption>
+      <!-- /PROSE -->
+    </figure>
+  </div>
+</section>
+
+<section id="s-training">
+  <h2>Training of the trees: levels are acquired bottom up in nine fits of twelve</h2>
+  <div class="two">
+    <!-- PROSE txt-training -->
+    <div class="prose" id="txt-training">
+      <p>During its own fit a tree acquires its levels one after the other. In nine fits of twelve the order is from the bottom up; in the other three, two neighbouring levels are swapped.</p>
+      <p>A fitted tree can be cut at level l: only blocks of 2<sup>l</sup> tokens are modelled, each on its own. The gain of level l is the loss of the tree cut at level l − 1 minus its loss cut at level l, on validation windows. A level counts as acquired from the step after which its gain stays above half of its final value.</p>
+    </div>
+    <!-- /PROSE -->
+    <p class="read" id="read-training">Choose a fitted model, then drag the slider or press Play to move through its training. The vertical line in the charts is the current step. Steps are optimiser steps on a logarithmic axis; step 0 is drawn at its left end.</p>
+  </div>
+  <div class="controls">
+    <label for="fit-select">Fitted model</label> <select id="fit-select"></select>
+  </div>
+  <div class="controls stepper">
+    <button type="button" id="fit-play" aria-pressed="false">Play</button>
+    <input type="range" id="fit-step" min="0" max="1" step="1" value="0" aria-label="Training step">
+    <output id="fit-readout" for="fit-step"></output>
+  </div>
+  <figure>
+    <h3 id="levels-title">Loss when only blocks of a given size are modelled</h3>
+    <div class="controls" role="group" aria-label="Vertical range" id="level-range"></div>
+    <div class="chart" id="ch-levels"></div>
+    <!-- PROSE txt-levels -->
+    <figcaption id="txt-levels">
+      <p>One curve per block size: the loss on validation windows, in nats per token, when only blocks of that size are modelled. The shaded band between two neighbouring curves is the gain of a level.</p>
+      <p class="finding">In every fit to the text in its own order the bands appear from the bottom: the gain of level 1, between the curves of 1 and 2 tokens, comes first, and the final gains fall with the level. For the model selected above (<span id="fit-name"></span>) the final gains, from level 1 up, are <span id="fit-gains"></span> nats per token.</p>
+    </figcaption>
+    <!-- /PROSE -->
+    <figcaption id="lex-note" hidden>A lexicalised model† has no levels to score: a token depends on the token before it, so the loss of a block has no closed form. Shown instead, on the same validation windows: the loss of the model; the loss of its latent part alone, with the table of bigram logits set to zero (B = 0); and the loss of the bigram table alone, with the hidden states ignored (E = 0).</figcaption>
+  </figure>
+  <figure id="fig-tree">
+    <h3 id="tree-title">Levels acquired so far, and when</h3>
+    <div class="chart" id="ch-tree"></div>
+    <!-- PROSE txt-order -->
+    <figcaption id="txt-order">
+      <p>The tree over one window: the nodes of a level are filled once the level is acquired at the current step. The strips show the same levels against training steps: a strip darkens as the gain grows towards its final value, and the dot is the step of acquisition. The text beside a strip gives that step, the rank of the level in the order of acquisition and its final gain.</p>
+      <p class="finding">The model selected above (<span id="fit-name2"></span>) acquires its levels at steps <span id="fit-steps"></span>: <span id="fit-order"></span>.</p>
+    </figcaption>
+    <!-- /PROSE -->
+  </figure>
+  <figure id="fig-allfits">
+    <h3>Step of acquisition of every level, all fitted trees</h3>
+    <div class="chart" id="ch-allfits"></div>
+    <!-- PROSE txt-allfits -->
+    <figcaption id="txt-allfits">
+      <p>One line per fitted tree: the step at which each level is acquired (logarithmic axis) against the block size of the level. The model selected above is drawn in colour.</p>
+      <p class="finding">Twelve trees and factored trees were fitted to the text in its own order. Nine acquire their levels from the bottom up. Three swap two neighbouring levels: the tree K=16 (levels 4 and 5), the factored tree K=64 (3 and 4) and the factored tree K=1024 fitted from initial scale 1 (5 and 6). The permuted tree shows the reverse order, with all levels late: steps <span data-value="fits.tree-K64-s0-perm.t_half.0" data-format="steps"></span> down to <span data-value="fits.tree-K64-s0-perm.t_half.5" data-format="steps"></span>.</p>
+      <p class="finding">The Born tree D=64 acquires its levels between steps <span data-value="fits.born-D64-s0.t_half.0" data-format="steps"></span> and <span data-value="fits.born-D64-s0.t_half.4" data-format="steps"></span>, the tree K=64 between steps <span data-value="fits.tree-K64-s0.t_half.0" data-format="steps"></span> and <span data-value="fits.tree-K64-s0.t_half.5" data-format="steps"></span>. At the same level the Born tree is <span data-value="fits.born-D64-s0.t_half.0" data-over="fits.tree-K64-s0.t_half.0" data-format="0"></span> times (level 1) to <span data-value="fits.born-D64-s0.t_half.2" data-over="fits.tree-K64-s0.t_half.2" data-format="0"></span> times (level 3) later, at a learning rate 33 times smaller: 0.003 against 0.1, each chosen in the pilot of its family. It swaps levels 5 and 6.</p>
+    </figcaption>
+    <!-- /PROSE -->
+  </figure>
+</section>
+
+<section id="s-learners">
+  <h2>The learner test: a transformer trained on the samples</h2>
+  <div class="two">
+    <!-- PROSE txt-learners -->
+    <div class="prose" id="txt-learners">
+      <p>The learner is a small transformer (4 layers, width 256) trained from scratch for 30,000 steps on samples of one model, or on real text for comparison. The picker below lists the sources. In this section a fitted model is a model with latent variables; the n-grams are named apart.<span data-show="learners.ln-ref.final_real"> So are the samples of T, the reference.</span></p>
+      <ul>
+        <li>Evaluated on real text, a learner trained on the samples of a fitted model ends near the loss of that model. The same transformer trained on real text passes that loss within its first 500 of 30,000 steps.</li>
+        <li>Trained on real text, the learner acquires six bands of context. Trained on the samples of a fitted model, it acquires the first band, the use of the previous token, and little beyond it. A second band counts on the chain K=4096 and on the two largest lexicalised chains†; on the shifted tree K=64 no band counts.</li>
+        <li>Against the exact predictors of a fitted tree, which real text does not provide, it passes two stages in turn, no context and one token of context, and does not separate the higher levels.</li>
+      </ul>
+    </div>
+    <!-- /PROSE -->
+    <p class="read" id="read-learners">Band j is made of the positions t = 2<sup>j−1</sup> to 2<sup>j</sup> − 1, where t is the number of tokens before the position: the positions added when a window of 2<sup>j−1</sup> tokens is doubled to 2<sup>j</sup> tokens. Its gain is the learner’s loss on band j − 1 minus its loss on band j, on held-out windows of its own source. Band 1 is the use of the previous token; bands 2 to 6 are longer contexts. A band is acquired at the step after which its gain stays above half of its final value. A band counts for a source when its final gain is within a factor 2 of the gain on real text.</p>
+  </div>
+  <div id="learner-picker" class="picker"></div>
+  <figure>
+    <h3>Loss of the learner on real text: on a fitted model it ends near the loss of the model</h3><div class="chart" id="ch-transfer"></div>
+    <!-- PROSE txt-transfer -->
+    <figcaption id="txt-transfer">
+      <p>Loss on real test windows, in nats per token, of the learner trained on each source, against training steps (logarithmic axis). Dashed line: the trigram.</p>
+      <p class="finding">The learner ends on real text near the loss of its source: <span data-value="learners.ln-hmm-K64-s0.final_real" data-format="2"></span> against <span data-value="models.hmm-K64-s0.ce" data-format="2"></span> for the chain K=64, <span data-value="learners.ln-hmm-K4096-s0.final_real" data-format="2"></span> against <span data-value="models.hmm-K4096-s0.ce" data-format="2"></span> for the chain K=4096, <span data-value="learners.ln-tree-K256-s0.final_real" data-format="2"></span> against <span data-value="models.tree-K256-s0.ce" data-format="2"></span> for the tree K=256, <span data-value="learners.ln-ftree-K1024-s0.final_real" data-format="2"></span> against <span data-value="models.ftree-K1024-s0.ce" data-format="2"></span> for the factored tree K=1024, <span data-value="learners.ln-pcfg-N256-s0.final_real" data-format="2"></span> against <span data-value="models.pcfg-N256-s0.ce" data-format="2"></span> for the grammar N=256, <span data-value="learners.ln-lhmm-K4096-s0.final_real" data-format="2"></span> against <span data-value="models.lhmm-K4096-s0.ce" data-format="2"></span> for the lexicalised chain† K=4096. Among the fitted models the largest differences are <span data-value="learners.ln-fshifted-K256-s0.final_real" data-minus="models.fshifted-K256-s0.ce" data-abs data-format="2"></span> below the source (shifted factored tree K=256) and <span data-value="learners.ln-lhmm-K4096-s0.final_real" data-minus="models.lhmm-K4096-s0.ce" data-format="2"></span> above it (lexicalised chain† K=4096). For the pruned tree with m = 16 the learner ends at <span data-value="learners.ln-tree-K64-s0-hard-prune16.final_real" data-format="2"></span>, finite where the loss of its source is infinite. Trained on real text, the learner reaches <span data-value="learners.ln-real.final_real" data-format="2"></span>.<span data-show="learners.ln-ref.final_real"> Trained on samples of T, it reaches <span data-value="learners.ln-ref.final_real" data-format="2"></span>: the samples of T teach a learner of this size nearly all that real text teaches it.</span></p>
+      <p class="finding">The learner trained on real text passes these final losses early in its 30,000 steps: at about step <span data-value="learners.ln-tree-K64-s0-hard-prune16.final_real" data-reach="learners.ln-real" data-format="about"></span> for the pruned tree, <span data-value="learners.ln-hmm-K64-s0.final_real" data-reach="learners.ln-real" data-format="about"></span> for the chain K=64, <span data-value="learners.ln-tree-K256-s0.final_real" data-reach="learners.ln-real" data-format="about"></span> for the tree K=256, <span data-value="learners.ln-pcfg-N256-s0.final_real" data-reach="learners.ln-real" data-format="about"></span> for the grammar N=256, <span data-value="learners.ln-ftree-K1024-s0.final_real" data-reach="learners.ln-real" data-format="about"></span> for the factored tree K=1024 and <span data-value="learners.ln-hmm-K4096-s0.final_real" data-reach="learners.ln-real" data-format="about"></span> for the chain K=4096, the latest of the planned models with latent variables. For the exploratory lexicalised chain† K=4096 it is about step <span data-value="learners.ln-lhmm-K4096-s0.final_real" data-reach="learners.ln-real" data-format="about"></span>. The learner on the samples of the 5-gram ends at <span data-value="learners.ln-ngram5.final_real" data-format="2"></span>, which the learner on real text passes at about step <span data-value="learners.ln-ngram5.final_real" data-reach="learners.ln-real" data-format="about"></span>.</p>
+      <p class="finding">During the first 60 steps the curves of real text, of the n-grams and of the fitted models stay within 0.3 nats per token of each other, while the learner acquires the one-token law (unigram: <span data-value="models.ngram:1.ce" data-format="2"></span>). After step 1,024, training on the samples of a fitted model lowers the loss on real text by <span data-value="learners.ln-lhmm-K4096-s0.real.49" data-minus="learners.ln-lhmm-K4096-s0.final_real" data-format="2"></span> at most (lexicalised chain† K=4096; <span data-value="learners.ln-hmm-K4096-s0.real.49" data-minus="learners.ln-hmm-K4096-s0.final_real" data-format="2"></span> for the chain K=4096), and training on the samples of the 5-gram by <span data-value="learners.ln-ngram5.real.49" data-minus="learners.ln-ngram5.final_real" data-format="2"></span>. Training on real text lowers it by <span data-value="learners.ln-real.real.49" data-minus="learners.ln-real.final_real" data-format="2"></span>, from <span data-value="learners.ln-real.real.49" data-format="2"></span> to <span data-value="learners.ln-real.final_real" data-format="2"></span>.</p>
+    </figcaption>
+    <!-- /PROSE -->
+  </figure>
+  <figure>
+    <h3>Acquisition of context: six bands on real text, at most two on the fitted models</h3>
+    <div id="band-key" class="key"></div>
+    <div id="ch-bands" class="multiples"></div>
+    <!-- PROSE txt-bands -->
+    <figcaption id="txt-bands">
+      <p>One panel per source, all with the same axes: the gain of each band divided by its final value, against training steps (logarithmic axis). The key names a band by the window length it completes, 2 to 64 tokens. The dot on a curve is the step after which it stays above one half. Dashed curves are bands that do not count.</p>
+      <p class="finding">On real text the gains of the six bands reach half of their final value between steps <span data-value="learners.ln-real.t.0" data-format="steps"></span> and <span data-value="learners.ln-real.t.5" data-format="steps"></span> (<span data-value="learners.ln-real-r1.t.0" data-format="steps"></span> to <span data-value="learners.ln-real-r1.t.4" data-format="steps"></span> with the second seed). Bands 1 to 3 come in order. Bands 4 to 6 follow between steps <span data-value="learners.ln-real-r1.t.3" data-format="steps"></span> and <span data-value="learners.ln-real-r1.t.4" data-format="steps"></span>, in an order that differs between the two seeds. The final gains are <span data-value="learners.ln-real.gain.0" data-format="2"></span>, <span data-value="learners.ln-real.gain.1" data-format="2"></span>, <span data-value="learners.ln-real.gain.2" data-format="2"></span>, <span data-value="learners.ln-real.gain.3" data-format="2"></span>, <span data-value="learners.ln-real.gain.4" data-format="2"></span> and <span data-value="learners.ln-real.gain.5" data-format="2"></span> nats per token.</p>
+      <p class="finding">On the samples of the fitted models and of the n-grams, band 1 reaches half of its gain at the same time as on real text, between steps <span data-value="learners.ln-pcfg-N256-s0.t.0" data-format="steps"></span> and <span data-value="learners.ln-tree-K64-s0-hard.t.0" data-format="steps"></span>. It counts on every one of these sources but the shifted tree K=64, where its gain is <span data-value="learners.ln-shifted-K64-s0.gain.0" data-format="2"></span> against <span data-value="learners.ln-real.gain.0" data-format="2"></span> on real text.</p>
+      <p class="finding">Band 2 counts on three fitted models: the chain K=4096, with a gain of <span data-value="learners.ln-hmm-K4096-s0.gain.1" data-format="2"></span> against <span data-value="learners.ln-real.gain.1" data-format="2"></span> on real text, and the exploratory lexicalised chains† K=1024 (<span data-value="learners.ln-lhmm-K1024-s0.gain.1" data-format="2"></span>) and K=4096 (<span data-value="learners.ln-lhmm-K4096-s0.gain.1" data-format="2"></span>). It also counts on the 5-gram (<span data-value="learners.ln-ngram5.gain.1" data-format="2"></span>). On the other planned models its gain is at most <span data-value="learners.ln-ftree-K1024-s0.gain.1" data-format="2"></span> (factored tree K=1024). Bands 3 to 6 count on none of these sources: their gains are absent or too small, the largest being <span data-value="learners.ln-ngram5.gain.2" data-format="2"></span> for band 3 of the 5-gram, against <span data-value="learners.ln-real.gain.2" data-format="2"></span> on real text.</p>
+    </figcaption>
+    <!-- /PROSE -->
+  </figure>
+  <figure>
+    <h3>Step at which each band is acquired, against real text</h3><div class="chart" id="ch-half"></div>
+    <!-- PROSE txt-half -->
+    <figcaption id="txt-half">
+      <p>The step of acquisition of each band (logarithmic axis) for the selected sources. The horizontal axis names a band by the window length it completes. Grey area: within a factor 2 of real text. Filled marks: the band counts. Open marks: it does not.</p>
+      <p class="finding">Criterion D asks three things of a source: its learner ends on real text at or below the trigram (<span data-value="models.ngram:3.ce" data-format="3"></span>), at least three bands count, and each of these is acquired within a factor 2 of its step on real text. No fitted model and no n-gram passes it: on none of them do three bands count. Most also fail the first condition. The learner of the chain K=4096, the closest planned model, ends at <span data-value="learners.ln-hmm-K4096-s0.final_real" data-format="3"></span>, above the trigram. Only the learners of the lexicalised chain† K=4096 and of the 5-gram end below it, at <span data-value="learners.ln-lhmm-K4096-s0.final_real" data-format="2"></span> and <span data-value="learners.ln-ngram5.final_real" data-format="2"></span>, each with two bands that count. The bands that do count are acquired within a factor 2 of their step on real text.<span data-hide="learners.ln-ref.final_real"> The learner on samples of T is still to be evaluated.</span><span data-show="learners.ln-ref.final_real"> The learner on samples of T is the control, and it passes D: it ends at <span data-value="learners.ln-ref.final_real" data-format="2"></span> on real text, all six bands count, and each is acquired within a factor 1.5 of its step on real text. Sampled text can pass this test; what the other sources lack is in the sources.</span></p>
+    </figcaption>
+    <!-- /PROSE -->
+  </figure>
+  <figure>
+    <h3 id="staged-title">A transformer trained on a tree’s samples: its distance to the tree’s exact predictors</h3>
+    <div class="controls">
+      <label for="staged-select">Source of the samples</label> <select id="staged-select"></select>
+    </div>
+    <div id="staged-key" class="key"></div>
+    <div class="chart" id="ch-staged"></div>
+    <figcaption id="read-staged">Each line is the distance (KL divergence), in nats, from the transformer’s prediction to the <span id="staged-noun">tree</span>’s exact predictor that uses 2<sup>l</sup> − 1 tokens of context. A line that falls and then rises again is a stage passed. <span id="staged-absent"></span></figcaption>
+    <!-- PROSE txt-staged -->
+    <div class="prose" id="txt-staged">
+      <p>A fitted model provides what real text cannot: the exact prediction of the last token given the last 2<sup>l</sup> − 1 tokens, for every level l from 0 (no context) to 6 (the whole window). The distance from the learner’s prediction to each of these seven predictors shows how far the learner has gone.</p>
+      <p id="staged-readout">For the source selected above (<span id="staged-source"></span>), the distance to the predictor without context is lowest at step <span id="staged-s0"></span> (<span id="staged-v0"></span> nats) and ends at <span id="staged-e0"></span>. The distance to the predictor that sees one token is lowest at step <span id="staged-s1"></span> (<span id="staged-v1"></span>) and ends at <span id="staged-e1"></span>. After <span id="staged-end"></span> steps the learner is closest to the predictor that sees <span id="staged-near"></span>, at <span id="staged-vnear"></span> nats.<span id="staged-upper"> The distances to the predictors of levels <span id="staged-top"></span> end <span id="staged-range"></span> nats.</span></p>
+      <p>On every fitted model in the list, and on the 5-gram, the learner passes two stages in turn. It first approaches the predictor without context and leaves it at steps 64 to 72. It then approaches the predictor that sees one token and leaves it at steps 144 to 406. On the bigram only the first stage is passed: its exact predictor never sees more than one token, and the learner ends <span data-value="learners.ln-ngram2.gt_kl.kl.1.last" data-format="2"></span> nats from that predictor.</p>
+      <p>It approaches the predictors with longer contexts together and does not separate them. After 30,000 steps it is closest to the predictor that sees 3 or 7 tokens (level 2 or 3) on every fixed tree, at a distance of <span data-value="learners.ln-tree-K64-s0-hard.gt_kl.kl.2.last" data-format="2"></span> nats (hardened tree K=64) to <span data-value="learners.ln-ftree-K1024-s0.gt_kl.kl.3.last" data-format="2"></span> (factored tree K=1024). On the chain K=64 it reaches the exact predictor to <span data-value="learners.ln-hmm-K64-s0.gt_kl.kl.6.last" data-format="2"></span> nats; on the chain K=4096 it ends <span data-value="learners.ln-hmm-K4096-s0.gt_kl.kl.6.last" data-format="2"></span> nats from it. There are two exceptions, each with a third stage: on the pruned tree and on the shifted tree K=64 the learner also leaves the predictor that sees 3 tokens, at steps 2,048 and 1,448.</p>
+      <p>The whole tree is not learned. Levels 4 to 6 of the factored tree K=1024 carry <span data-value="fits.ftree-K1024-s0.gain.3" data-format="2"></span>, <span data-value="fits.ftree-K1024-s0.gain.4" data-format="2"></span> and <span data-value="fits.ftree-K1024-s0.gain.5" data-format="2"></span> nats per token. This is about what its learner leaves unlearned: on held-out samples of its source it ends <span data-value="learners.ln-ftree-K1024-s0.final_own" data-minus="models.ftree-K1024-s0.H" data-format="2"></span> nats per token above the entropy of the source. The learner on the chain K=64 ends <span data-value="learners.ln-hmm-K64-s0.final_own" data-minus="models.hmm-K64-s0.H" data-format="2"></span> above, the learner on the chain K=4096 <span data-value="learners.ln-hmm-K4096-s0.final_own" data-minus="models.hmm-K4096-s0.H" data-format="2"></span> above.</p>
+    </div>
+    <!-- /PROSE -->
+  </figure>
+</section>
+
+<section id="s-verdicts">
+  <h2>Verdicts</h2>
+  <!-- PROSE txt-verdicts-intro -->
+  <div class="prose" id="txt-verdicts-intro">
+    <p>Four criteria were fixed before the runs. A model passes as a synthetic model of these data only if it meets all four. No model with known latent variables does: every one that has been evaluated fails H, the criterion on long context.</p>
+  </div>
+  <!-- /PROSE -->
+  <dl class="read criteria" id="read-verdicts">
+    <div><dt>F, fit</dt><dd>loss at most that of the trigram: <span data-value="models.ref.verdict.F.threshold" data-format="2"></span> nats per token</dd></div>
+    <div><dt>S, samples</dt><dd>reverse gap at most that of the trigram: <span data-value="models.ref.verdict.S.threshold" data-format="2"></span></dd></div>
+    <div><dt>H, long context</dt><dd>mean loss over the second half of the window at most midway between the loss of T with 8 tokens of context and the loss of T at these positions: <span data-value="models.ref.verdict.H.threshold" data-format="2"></span></dd></div>
+    <div><dt>D, dynamics</dt><dd>its learner reaches the trigram on real text, at least three bands count, and each is acquired within a factor 2 of its step on real text</dd></div>
+  </dl>
+  <!-- PROSE txt-verdicts -->
+  <div class="prose" id="txt-verdicts">
+    <ul>
+      <li><b>F, fit.</b> The chain K=4096 passes by <span data-value="models.ngram:3.ce" data-minus="models.hmm-K4096-s0.ce" data-format="3"></span>: <span data-value="models.hmm-K4096-s0.ce" data-format="3"></span> against <span data-value="models.ngram:3.ce" data-format="3"></span> for the trigram. This margin is within the uncertainty of a single fit: fitted from initial scale 1 the same chain is at <span data-value="models.hmm-K4096-s0-init1.ce" data-format="2"></span> and fails. No tree and no grammar passes: the factored tree K=4096 is at <span data-value="models.ftree-K4096R4096-s0.ce" data-format="2"></span>, the tree K=256 at <span data-value="models.tree-K256-s0.ce" data-format="2"></span> and the grammar N=256 at <span data-value="models.pcfg-N256-s0.ce" data-format="2"></span>, and the grammar N=1024 has a <span data-hide="models.pcfg-N1024-s0.ce">validation </span>loss of <span data-value="models.pcfg-N1024-s0.ce" data-else="fits.pcfg-N1024-s0.val.last" data-format="2"></span>.</li>
+      <li><b>S, samples.</b> The chain K=4096 passes, with a reverse gap of <span data-value="models.hmm-K4096-s0.R" data-format="2"></span> against <span data-value="models.ngram:3.R" data-format="2"></span> for the trigram; fitted from initial scale 1 it also passes (<span data-value="models.hmm-K4096-s0-init1.R" data-format="2"></span>). The factored trees do not: <span data-value="models.ftree-K4096R4096-s0.R" data-format="2"></span> at K = 4,096, the same as at K = 1,024.</li>
+      <li><b>H, long context.</b> No model with known latent variables that has been evaluated passes. The threshold is <span data-value="models.ref.verdict.H.threshold" data-format="2"></span>; the chain K=4096 is at <span data-value="models.hmm-K4096-s0.lc" data-format="2"></span> and the 5-gram at <span data-value="models.ngram:5.lc" data-format="2"></span>. Only the transformers pass: T with <span data-value="models.ref.lc" data-format="2"></span>, the small transformer with <span data-value="models.small.lc" data-format="2"></span>.</li>
+      <li><b>D, dynamics.</b> No fitted model with latent variables passes, and no n-gram: on none of them do three bands count. The learner of the chain K=4096 ends at <span data-value="learners.ln-hmm-K4096-s0.final_real" data-format="3"></span> on real text, above the trigram, and two bands count.<span data-hide="learners.ln-ref.final_real"> The learner on samples of T is still to be evaluated.</span><span data-show="learners.ln-ref.final_real"> The samples of T pass, with six bands: the test can be passed by sampled text.</span></li>
+    </ul>
+    <p>The chain K=4096 passes S, is level with the trigram on F and fails H and D. The n-grams of order 3 to 5, which have no latent variables, pass F and S by the definition of the thresholds, and fail H.</p>
+    <p>The exploratory models†, apart from the planned ones. The lexicalised chain passes F at K = 1,024 (<span data-value="models.lhmm-K1024-s0.ce" data-format="2"></span>) and K = 4,096 (<span data-value="models.lhmm-K4096-s0.ce" data-format="2"></span>). It passes S at K = 256 (<span data-value="models.lhmm-K256-s0.R" data-format="3"></span> against <span data-value="models.ngram:3.R" data-format="3"></span>, a tie), K = 1,024 (<span data-value="models.lhmm-K1024-s0.R" data-format="2"></span>) and K = 4,096 (<span data-value="models.lhmm-K4096-s0.R" data-format="2"></span>). It fails H: <span data-value="models.lhmm-K4096-s0.lc" data-format="2"></span> at best. The lexicalised factored tree passes none of the three. Their three learners fail D: the learner of the lexicalised chain K=4096 ends below the trigram, at <span data-value="learners.ln-lhmm-K4096-s0.final_real" data-format="2"></span>, and two bands count where three are needed.</p>
+  </div>
+  <!-- /PROSE -->
+  <p class="read" id="read-table">Columns of the table, in nats per token. Loss: on real test windows. “Loss, late positions”: the mean loss over the second half of the window, the quantity of criterion H. “Learner on real text”: the final loss on real text of the learner trained on the model’s samples. Refit error: the optimisation error, measured by fitting a new model of the same family to the model’s own samples. The table lists the models evaluated on the test windows, apart from the small transformer, which is named in the list above.</p>
+  <div class="scroll" id="tb-verdicts" tabindex="0" role="region" aria-label="Table of verdicts"></div>
+  <h3>Comparisons between models</h3>
+  <!-- PROSE txt-comparisons -->
+  <div class="prose" id="txt-comparisons">
+    <p>Each row gives the loss of A minus the loss of B on the same test windows, in nats per token: a negative number means that A is closer to real text. A difference counts when it exceeds three times the difference between two seeds of the tree K=64, <span data-value="comparisons.tree-K-64-vs-chain-K-64.threshold" data-format="3"></span>; this threshold is applied to the families that have one seed.</p>
+    <ul>
+      <li><b>Tree against chain.</b> The tree loses on all three axes: by <span data-value="comparisons.tree-K-16-vs-chain-K-16.diff.value" data-format="2"></span> to <span data-value="comparisons.tree-K-256-vs-chain-K-256.diff.value" data-format="2"></span> at equal K (K = 16 to 256); by <span data-value="comparisons.tree-at-1-0M--interp---vs-chain-at-1-0M--interp--.diff.value" data-format="2"></span> and <span data-value="comparisons.tree-at-10-0M--interp---vs-chain-at-10-0M--interp--.diff.value" data-format="2"></span> at 1 and 10 million parameters; by <span data-value="comparisons.tree-K-16-vs-chain-K-64.diff.value" data-format="2"></span> to <span data-value="comparisons.tree-K-256-vs-chain-K-4096.diff.value" data-format="2"></span> at equal cost per token. The factored tree loses by <span data-value="comparisons.factored-tree-K-64-vs-chain-K-64.diff.value" data-format="2"></span> to <span data-value="comparisons.factored-tree-K-4096--r-4096-vs-chain-K-4096.diff.value" data-format="2"></span> at equal K (K = 64 to 4,096), by <span data-value="comparisons.factored-tree-at-1-0M--interp---vs-chain-at-1-0M--interp--.diff.value" data-format="2"></span> and <span data-value="comparisons.factored-tree-at-10-0M--interp---vs-chain-at-10-0M--interp--.diff.value" data-format="2"></span> at equal parameters, by <span data-value="comparisons.factored-tree-K-1024-vs-chain-K-4096.diff.value" data-format="2"></span> to <span data-value="comparisons.factored-tree-K-64-vs-chain-K-256.diff.value" data-format="2"></span> at equal cost.</li>
+      <li><b>How firm this is.</b> At equal K the differences are not large beside the optimisation errors (<span data-value="models.hmm-K256-s0.refit.value" data-format="2"></span> to <span data-value="models.born-D32-s0.refit.value" data-format="2"></span>, see Limitations). The loss by position is evidence of another kind: the tree is level with the chain where no block opens, and loses where one opens.</li>
+      <li><b>Order of the tokens.</b> The permuted tree is <span data-value="comparisons.tree-K-64-vs-tree-K-64--permuted-.diff.value" data-abs data-format="2"></span> worse than the tree K=64: the tree does use the locality of the text.</li>
+      <li><b>Born tree.</b> It ends within 0.2 of the tree of the same bond dimension. Started at random it is <span data-value="comparisons.Born-D-32-vs-tree-K-32.diff.value" data-abs data-format="2"></span> below the tree at D = 32 and <span data-value="comparisons.Born-D-64-vs-tree-K-64.diff.value" data-abs data-format="2"></span> below at D = 64. Started from the hardened tree it is <span data-value="comparisons.Born-D-32--from-tree--vs-tree-K-32.diff.value" data-abs data-format="2"></span> below at D = 32 and <span data-value="comparisons.Born-D-64--from-tree--vs-tree-K-64.diff.value" data-format="2"></span> above at D = 64. Its optimisation error is <span data-value="models.born-D32-s0.refit.value" data-format="2"></span>, so these differences do not rank the two families.</li>
+      <li><b>Free shape and shift.</b> The grammar is <span data-value="comparisons.grammar-N-64-vs-tree-at-282-7k--interp--.diff.value" data-abs data-format="2"></span> (N = 64) and <span data-value="comparisons.grammar-N-256-vs-tree-at-1-4M--interp--.diff.value" data-abs data-format="2"></span> (N = 256) better than a fixed tree with as many parameters. The shifted tree K=64 is <span data-value="comparisons.shifted-tree-K-64-vs-tree-K-64.diff.value" data-abs data-format="3"></span> below the tree K=64, a difference that does not count, with <span data-value="models.shifted-K64-s0.steps" data-format="int"></span> training steps against <span data-value="models.tree-K64-s0.steps" data-format="int"></span>. The shifted factored tree K=256 is <span data-value="comparisons.shifted-factored-tree-K-256-vs-factored-tree-K-256.diff.value" data-abs data-format="3"></span> better than the fixed one, with <span data-value="models.fshifted-K256-s0.steps" data-format="int"></span> training steps against <span data-value="models.ftree-K256-s0.steps" data-format="int"></span>. The gain of a shift at equal budget is not known.</li>
+      <li><b>Hard rules.</b> Making the rules of the tree unambiguous costs <span data-value="comparisons.hardened-tree-K-32-vs-tree-K-32.diff.value" data-format="2"></span> at K = 32 and <span data-value="comparisons.hardened-tree-K-64-vs-tree-K-64.diff.value" data-format="2"></span> at K = 64<span data-show="models.tree-K256-s0-hard.ce">, and <span data-value="models.tree-K256-s0-hard.ce" data-minus="models.tree-K256-s0.ce" data-format="2"></span> at K = 256</span>.</li>
+      <li><b>Lexicalised models†.</b> The bigram table lowers the loss of the chain by <span data-value="comparisons.lexicalised-chain-K-64-vs-chain-K-64.diff.value" data-abs data-format="2"></span>, <span data-value="comparisons.lexicalised-chain-K-256-vs-chain-K-256.diff.value" data-abs data-format="2"></span>, <span data-value="comparisons.lexicalised-chain-K-1024-vs-chain-K-1024.diff.value" data-abs data-format="2"></span> and <span data-value="comparisons.lexicalised-chain-K-4096-vs-chain-K-4096.diff.value" data-abs data-format="2"></span> at K = 64, 256, 1,024 and 4,096, and that of the factored tree by <span data-value="comparisons.lexicalised-factored-tree-K-256-vs-factored-tree-K-256.diff.value" data-abs data-format="2"></span> and <span data-value="comparisons.lexicalised-factored-tree-K-1024-vs-factored-tree-K-1024.diff.value" data-abs data-format="2"></span> at K = 256 and 1,024. The gain shrinks as K grows. The lexicalised tree stays above the lexicalised chain, by <span data-value="comparisons.lexicalised-factored-tree-K-256-vs-lexicalised-chain-K-256.diff.value" data-format="2"></span> and <span data-value="comparisons.lexicalised-factored-tree-K-1024-vs-lexicalised-chain-K-1024.diff.value" data-format="2"></span>. With K = 1 the lexicalised chain is within <span data-value="predictions.14.groups.0.rows.difference.1" data-format="3"></span> of the Kneser-Ney bigram.</li>
+    </ul>
+  </div>
+  <!-- /PROSE -->
+  <div class="scroll" id="tb-comparisons" tabindex="0" role="region" aria-label="Table of comparisons"></div>
+  <h3>Predictions recorded in advance</h3>
+  <!-- PROSE txt-predictions -->
+  <div class="prose" id="txt-predictions">
+    <p>Twelve predictions were recorded for the planned models, in the protocol before any run and in Amendment A after the pilot runs. Five more were recorded in Amendment B for the exploratory models†.</p>
+    <p>The table below gives the numbers that decide each one, in <span data-value="prediction_count.all" data-format="int"></span> rows: two of the planned predictions take two rows. It marks a row as not evaluated when one model that it covers has no evaluation (the grammar N=1024, whose evaluation was stopped twice at its time limit and which has a validation loss only), and as not decided when its prediction is not a plain inequality: <span data-value="prediction_count.held" data-format="int"></span> rows are marked as held, <span data-value="prediction_count.failed" data-format="int"></span> as not held and <span data-value="prediction_count.awaiting" data-format="int"></span> as not evaluated. The reading below is by prediction and rests on the models that each statement names.</p>
+    <ul>
+      <li><b>Held, five.</b> The tree loses to the chain on all three axes. No tree passes F: the full tree is at <span data-value="models.tree-K256-s0.ce" data-format="2"></span> at K = 256 and the factored tree at <span data-value="models.ftree-K4096R4096-s0.ce" data-format="2"></span> at K = 4,096, against <span data-value="models.ngram:3.ce" data-format="2"></span> for the trigram. No model with known latent variables passes H: the lowest long-context loss is <span data-value="predictions.4.groups.0.rows.lowest-long-context-loss---threshold.1" data-format="2"></span> above the threshold<span data-show="predictions.4.awaiting.0">; the table marks this row as not evaluated, for the grammar N=1024, whose validation loss of 3.30 leaves it far above the threshold</span>. The tree needs the order of the text: the permuted tree is worse by <span data-value="comparisons.tree-K-64-vs-tree-K-64--permuted-.diff.value" data-abs data-format="2"></span>. The factored tree K=1024 ends between the bigram and the chain K=1024.</li>
+      <li><b>Refuted, four.</b> The Born tree was predicted worse than the tree when started at random, and within 0.05 of it when started from the hardened tree. It was not worse (<span data-value="comparisons.Born-D-32-vs-tree-K-32.diff.value" data-abs data-format="2"></span> below at D = 32, <span data-value="comparisons.Born-D-64-vs-tree-K-64.diff.value" data-abs data-format="2"></span> below at D = 64), and started from the hardened tree it ended <span data-value="comparisons.Born-D-32--from-tree--vs-tree-K-32.diff.value" data-abs data-format="2"></span> below the tree at D = 32 and <span data-value="comparisons.Born-D-64--from-tree--vs-tree-K-64.diff.value" data-format="3"></span> above it at D = 64. The learners were predicted to take the context bands in the same order on every source, with the timing separating the sources. What separates the sources is which bands count at all: six on real text, at most two on a fitted model<span data-show="predictions.8.awaiting.0">; the table keeps this row as waiting for the learner on samples of T</span>. The chain K=4096 was predicted to end above the trigram and ended <span data-value="models.ngram:3.ce" data-minus="models.hmm-K4096-s0.ce" data-format="3"></span> below it, a margin within the uncertainty of one fit. The shifted factored tree was predicted to gain more than 0.1 and gained <span data-value="comparisons.shifted-factored-tree-K-256-vs-factored-tree-K-256.diff.value" data-abs data-format="3"></span>, with half of the training steps of the tree it is compared with.</li>
+      <li><b>No clean verdict, three.</b> The excess of the tree over the chain was predicted at the positions that open large blocks. Per position it grows with the block, from <span data-value="predictions.1.groups.0.rows.tree-K-64---chain-K-64--by-opening-height-j---0--6.1.1" data-format="2"></span> to <span data-value="predictions.1.groups.0.rows.tree-K-64---chain-K-64--by-opening-height-j---0--6.1.5" data-format="2"></span> for the tree K=64, but two thirds of its deficit come from the boundaries of blocks of 2 and 4 tokens (half for the tree K=256). The grammar beats the fixed tree, as predicted. The same prediction is not decided for the shifted tree: at K = 64 it is <span data-value="comparisons.shifted-tree-K-64-vs-tree-K-64.diff.value" data-abs data-format="3"></span> below the tree, less than the threshold of <span data-value="comparisons.tree-K-64-vs-chain-K-64.threshold" data-format="3"></span>, so the difference does not count, and it had a third of the training steps. The levels were predicted to be acquired from the bottom up: this is so in nine fits of twelve, with one swap of neighbouring levels in each of the other three, and the table marks the row as not held.</li>
+      <li><b>Exploratory†.</b> The five predictions of Amendment B held.</li>
+    </ul>
+  </div>
+  <!-- /PROSE -->
+  <p class="read" id="read-predictions">Losses and differences are in nats per token; “A − B” is the loss of A minus the loss of B, with its 95% interval. “Not evaluated”: a model that the prediction covers has no evaluation on the test windows. “Not decided”: the prediction is not a plain inequality on these numbers; the list above gives its reading.</p>
+  <div id="tb-predictions"></div>
+</section>
+
+<section id="s-use">
+  <h2>Which model to use</h2>
+  <div class="two closing">
+    <div>
+      <h3>Recommendation</h3>
+      <!-- PROSE txt-recommendation -->
+      <div class="prose" id="txt-recommendation">
+        <p><strong>No fitted model is both close to text and hierarchical.</strong> The best keeps what T gets from <span data-value="best.chain.n_ctx.value" data-format="0"></span> to <span data-value="best.lexicalised.n_ctx.value" data-format="0"></span> previous tokens. The recommendation is by use, among models that are all far from the data.</p>
+        <ul>
+          <li><b>Where the theory is about the fixed tree of the random hierarchy model:</b> the factored tree with soft rules, at the largest K that the use affords. It is the family of fixed trees with the lowest loss. Its levels and its information across the cut were measured at every size, the learner test with the exact predictors of its truncations at K = 1,024, and its optimisation error at K = 256. It is a model at the level of a bigram (<span data-value="models.ftree-K1024-s0.ce" data-format="2"></span> at K = 1,024, <span data-value="models.ftree-K4096R4096-s0.ce" data-format="2"></span> at K = 4,096). Its levels above the second carry <span data-value="profiles.models.ftree-K4096R4096-s0.G.5" data-format="2"></span> to <span data-value="profiles.models.ftree-K4096R4096-s0.G.2" data-format="2"></span> nats per token, where the text carries <span data-value="profiles.real.G.5" data-format="2"></span> to <span data-value="profiles.real.G.2" data-format="2"></span>.</li>
+          <li><b>Where a latent tree of free shape is acceptable:</b> the grammar. It is the better hierarchical model per parameter and at the upper levels, it has no fixed block boundaries, and the exact predictors of its truncations are available. Its <span data-hide="models.pcfg-N1024-s0.ce">validation </span>loss with 1,024 nonterminals is <span data-value="models.pcfg-N1024-s0.ce" data-else="fits.pcfg-N1024-s0.val.last" data-format="2"></span>, below the bigram (<span data-value="models.ngram:2.ce" data-format="2"></span>). Its cost is cubic in the length of the window. A grammar with lexicalised emissions was not run; it is the natural next candidate.</li>
+          <li><b>Where no hierarchy is needed:</b> the chain, which is closer to text at every size. It reaches <span data-value="models.hmm-K4096-s0.ce" data-format="2"></span> at K = 4,096, and <span data-value="models.lhmm-K4096-s0.ce" data-format="2"></span> with lexicalised emissions†. It gains as much as the best fixed tree at level 1 and more at every level above.</li>
+          <li><b>A candidate, not a recommendation:</b> the lexicalised factored tree†. At K = 1,024 its loss is <span data-value="models.lftree-K1024-s0.ce" data-format="2"></span>, <span data-value="models.ngram:2.ce" data-minus="models.lftree-K1024-s0.ce" data-format="2"></span> below the bigram. With its bigram table set to zero the loss is <span data-value="fits.lftree-K1024-s0.lex.1.last" data-format="2"></span>, close to the unigram (<span data-value="models.ngram:1.ce" data-format="2"></span>): its symbols alone carry almost nothing. Its levels, its information across the cut and its optimisation error were not measured, and the exact predictors of its truncations are not available. The lexicalised chain† K=256 has a lower loss (<span data-value="models.lhmm-K256-s0.ce" data-format="2"></span>) with <span data-value="models.lftree-K1024-s0.params" data-over="models.lhmm-K256-s0.params" data-format="0"></span> times fewer parameters.</li>
+          <li><b>Not recommended:</b> a tree with hard rules, and the Born tree. Hardening costs <span data-value="comparisons.hardened-tree-K-32-vs-tree-K-32.diff.value" data-format="2"></span> nats per token at K = 32 and <span data-value="comparisons.hardened-tree-K-64-vs-tree-K-64.diff.value" data-format="2"></span> at K = 64<span data-show="models.tree-K256-s0-hard.ce"> (<span data-value="models.tree-K256-s0-hard.ce" data-minus="models.tree-K256-s0.ce" data-format="2"></span> at K = 256)</span>, and between <span data-value="models.tree-K64-s0-hard-prune48.frac_zero" data-format="percent"></span> and <span data-value="models.tree-K64-s0-hard-prune16.frac_zero" data-format="percent"></span> of real windows have probability zero under the pruned trees. The Born tree is not ranked against the tree and has no sampled latent symbols to compare a learner with.</li>
+        </ul>
+        <p>All of these are far from the data: the factored tree has the loss of T with <span data-value="models.ftree-K1024-s0.n_ctx.value" data-format="1"></span> tokens of context at K = 1,024 and <span data-value="models.ftree-K4096R4096-s0.n_ctx.value" data-format="1"></span> at K = 4,096, the grammar N=256 with <span data-value="models.pcfg-N256-s0.n_ctx.value" data-format="1"></span>, the chain K=4096 with <span data-value="models.hmm-K4096-s0.n_ctx.value" data-format="1"></span>.</p>
+        <p><b>For a theory of training dynamics.</b> On the samples of a fitted model the learner follows the same curve as on real text for about the first 60 steps and acquires the first band, the use of the previous token, on every fitted model but the shifted tree K=64, where no band counts. The second band counts on the chain K=4096 and on the two largest lexicalised chains†. The later bands have gains that are absent or too small to count. The learner’s final loss on real text is one that the learner trained on real text passes between steps <span data-value="learners.ln-tree-K64-s0-hard-prune16.final_real" data-reach="learners.ln-real" data-format="about"></span> and <span data-value="learners.ln-hmm-K4096-s0.final_real" data-reach="learners.ln-real" data-format="about"></span> for the planned models and at about step <span data-value="learners.ln-lhmm-K4096-s0.final_real" data-reach="learners.ln-real" data-format="about"></span> for the lexicalised chain† K=4096; for the 5-gram it is about step <span data-value="learners.ln-ngram5.final_real" data-reach="learners.ln-real" data-format="about"></span>. As far as the loss on real text is concerned, a theory developed on a fitted tree would describe the first few hundred steps of training. On real text the loss goes on falling long after: from <span data-value="learners.ln-real.real.49" data-format="2"></span> at step 1,024 to <span data-value="learners.ln-real.final_real" data-format="2"></span> at step 30,000.</p>
+        <p>Inside the synthetic model, staged learning can be observed against a ground truth, for two stages: no context, then one token of context. The higher levels are not separated. A fitted tree is a ground truth with the hierarchy of the random hierarchy model in which a transformer of this size, in this number of steps, passes these two stages.</p>
+        <p><b>What the latent variables offer.</b> For every sample of a tree the symbol at every node is known. For any window, sampled or real, the exact posterior over these symbols can be computed. They can serve as targets for probes of a trained network.</p>
+        <p><b>What a better synthetic language would need.</b> More information across a cut than one discrete latent variable can carry: about <span data-value="about.I" data-format="0"></span> nats, against log K = <span data-value="models.hmm-K4096-s0.log_bond" data-format="1"></span> for 4,096 symbols. One variable would need of the order of 10<sup>9</sup> values to carry them, so a larger K is not the route. The candidates are models whose cut carries several variables at once (several symbols per node, products of trees, factorial chains), at the price of exact inference in general, or models that keep exact inference and add local structure, as the lexicalised emissions did for one token of context. Another route gives up known latent variables and takes samples of T as the synthetic language. None of these was tested here.</p>
+      </div>
+      <!-- /PROSE -->
+    </div>
+    <div>
+      <h3>Limitations</h3>
+      <!-- PROSE txt-limitations -->
+      <div class="prose" id="txt-limitations">
+        <ul>
+          <li><b>One setting.</b> One corpus: TinyStories, simple English written by a language model. Word tokens with a vocabulary of <span data-value="about.vocabulary" data-format="int"></span>; <span data-value="about.unk_share" data-format="percent"></span> of the tokens are unknown words. Windows of <span data-value="about.d" data-format="int"></span> tokens. One judge, and one architecture of learner trained for 30,000 steps.</li>
+          <li><b>The reference.</b> T is an estimate of the real distribution, and it was still improving: at half of its training its loss was <span data-value="about.T.half_training_excess" data-format="2"></span> nats per token higher. With 1 to 4 tokens of context the Kneser-Ney n-grams are <span data-value="about.context.C.1" data-minus="models.ngram:2.ce" data-format="2"></span> to <span data-value="about.context.C.3" data-minus="models.ngram:4.ce" data-format="2"></span> better than T limited to the same context. The gaps to the data are therefore larger than the gaps to T, and the gains of real text at the lowest levels are uncertain by a few hundredths of a nat. No verdict depends on this: the smallest gap to T discussed is <span data-value="models.lhmm-K4096-s0.gap" data-format="1"></span>. The quantities of real text derived from T assume that the text is stationary.</li>
+          <li><b>The judge.</b> T is also the judge of the samples, and the learner is a smaller network of the same kind. A family whose errors resembled those of T would be favoured by both measures. The n-grams, which are not of that kind, are ordered by the reverse gap as by their loss.</li>
+          <li><b>Sizes.</b> The budget of 50 dollars of rented computing capped the full tree at 256 symbols, the factored tree and the chain at 4,096, and the grammar at 1,024 nonterminals. The loss of the full tree was still falling by <span data-value="models.tree-K64-s0.ce" data-minus="models.tree-K128-s0.ce" data-format="2"></span> and <span data-value="models.tree-K128-s0.ce" data-minus="models.tree-K256-s0.ce" data-format="2"></span> per doubling of K at the largest sizes, so larger trees would be better. The factored tree, which reaches larger K, gains <span data-value="models.ftree-K64-s0.ce" data-minus="models.ftree-K256-s0.ce" data-format="2"></span>, <span data-value="models.ftree-K256-s0.ce" data-minus="models.ftree-K1024-s0.ce" data-format="2"></span> and <span data-value="models.ftree-K1024-s0.ce" data-minus="models.ftree-K4096R4096-s0.ce" data-format="2"></span> per fourfold K, the last with a rank that no longer grows with K. The gaps to T exceed one nat, and nothing in these trends suggests that a size within reach closes them.</li>
+          <li><b>Optimisation.</b> The fits are not at the optimum of their likelihood. Fitting a new model to the samples of a fitted one leaves <span data-value="models.hmm-K256-s0.refit.value" data-format="2"></span> for the chain K=256, <span data-value="models.ftree-K256-s0.refit.value" data-format="2"></span> for the factored tree K=256, <span data-value="models.tree-K64-s0.refit.value" data-format="2"></span> for the tree K=64, <span data-value="models.pcfg-N64-s0.refit.value" data-format="2"></span> for the grammar N=64 and <span data-value="models.born-D32-s0.refit.value" data-format="2"></span> for the Born tree D=32. A different initial scale moves the loss by <span data-value="models.hmm-K4096-s0-init1.ce" data-minus="models.hmm-K4096-s0.ce" data-format="2"></span> for the chain K=4096 and <span data-value="models.ftree-K1024-s0-init1.ce" data-minus="models.ftree-K1024-s0.ce" data-format="2"></span> for the factored tree K=1024. These errors are small beside the gaps to T. They are not small beside the differences that decide some verdicts: the tree loses to the chain by <span data-value="comparisons.tree-K-16-vs-chain-K-16.diff.value" data-format="2"></span> to <span data-value="comparisons.tree-K-256-vs-chain-K-256.diff.value" data-format="2"></span> at equal K, and the chain K=4096 passes F by <span data-value="models.ngram:3.ce" data-minus="models.hmm-K4096-s0.ce" data-format="3"></span>.</li>
+          <li><b>Settings.</b> The learning rate and the initial scale were chosen in the pilots at one size per family and applied to all sizes. The rate decays to zero by the end of every fit, so a loss that is flat at the last steps says little about the optimum.</li>
+          <li><b>Unequal budgets.</b> The number of training steps was set per family and size. The shifted trees had <span data-value="models.fshifted-K256-s0.steps" data-format="int"></span> steps; the fixed trees they are compared with had <span data-value="models.tree-K64-s0.steps" data-format="int"></span> (tree K=64) and <span data-value="models.ftree-K256-s0.steps" data-format="int"></span> (factored tree K=256). These comparisons are confounded with the budget, to the disadvantage of the shifted trees.</li>
+          <li><b>Seeds.</b> Mostly one seed per model. Two seeds differ by <span data-value="seed_spread.tree.value" data-format="3"></span> for the tree K=64, by <span data-value="seed_spread.born.value" data-format="3"></span> for the Born tree D=32 and by <span data-value="seed_spread.hmm.value" data-format="3"></span> for the chain K=64. Three times the first is the threshold for the families that have one seed.</li>
+          <li><b>Vocabulary.</b> With word tokens the table of emissions, of size K times the vocabulary, holds most of the parameters of the chains and of the grammars up to 256 symbols, but only 14% and 1% of those of the trees K=64 and K=256, whose rule tensors grow as K<sup>3</sup>. A table from token to token has 16.8 million entries whatever K. A smaller vocabulary would shift this balance. It was not tried.</li>
+          <li><b>Exploratory models†.</b> They were added while the main fits were running, with their validation losses known. Their levels and their information across the cut were not measured, and their two-token information is estimated from samples.</li>
+          <li><b>Quantities defined after the results were seen.</b> The effective context of a model, on which a trigram reads <span data-value="models.ngram:3.n_ctx.value" data-format="1"></span>, and the step at which the learner trained on real text passes the final loss of another learner. Neither enters a criterion or the verdict on a prediction.</li>
+          <li><b>Lost jobs.</b> Some evaluations come from a second fit of the same model with the same seed, after a machine was lost. The report lists them.</li>
+          <li><b>Grammar N=1024.</b> Its evaluation on the test windows was stopped twice at its time limit. It has a loss on 4,096 validation windows and no other measure: its samples, its levels and its information across the cut were not measured, and what is said of the grammar beyond its loss rests on N = 256.</li>
+        </ul>
+      </div>
+      <!-- /PROSE -->
+    </div>
+  </div>
+</section>
+
+</main>
+</div>
+<div id="tip" role="status" hidden></div>
+<script src="page.js"></script>
+</body>
+</html>
